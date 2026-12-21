@@ -3,9 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage='Usage: Scripts/install.sh [en|beta]'
+usage='Usage: Scripts/install.sh [en|en-lm|beta]'
 case "${1:-en}" in
-    en|beta) mode=${1:-en} ;;
+    en|en-lm|beta) mode=${1:-en} ;;
     -h|--help) echo "$usage"; exit 0 ;;
     *) echo "$usage" >&2; exit 2 ;;
 esac

@@ -3,9 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage='Usage: Scripts/build.sh [en|beta|dmg]'
+usage='Usage: Scripts/build.sh [en|en-lm|beta|dmg]'
 case "${1:-en}" in
-    en|beta|dmg) mode=${1:-en} ;;
+    en|en-lm|beta|dmg) mode=${1:-en} ;;
     -h|--help) echo "$usage"; exit 0 ;;
     *) echo "$usage" >&2; exit 2 ;;
 esac
@@ -34,7 +34,10 @@ echo "Building Comilla $(plutil -extract CFBundleShortVersionString raw -o - Res
 echo "The models have separate terms for research and private study. See docs/models.md."
 requirements=Scripts/requirements.txt
 app=".build/Comilla.app"
-if [[ "$mode" == beta ]]; then
+if [[ "$mode" == en-lm ]]; then
+    echo "Experimental English language model. For research and private study only."
+    requirements=Scripts/requirements-beta.txt
+elif [[ "$mode" == beta ]]; then
     echo "Beta build. Spanish recognition is experimental."
     requirements=Scripts/requirements-beta.txt
 elif [[ "$mode" == dmg ]]; then
@@ -88,6 +91,9 @@ else
     for language in "${languages[@]}"; do
         cp -c ".build/models/$language".{txt,safetensors} "$contents/Resources/Models/"
     done
+    if [[ "$mode" == en-lm ]]; then
+        cp -c .build/models/en.lm.safetensors "$contents/Resources/Models/"
+    fi
 fi
 codesign --force --sign - "$stage/Comilla.app"
 codesign --verify --deep --strict "$stage/Comilla.app"

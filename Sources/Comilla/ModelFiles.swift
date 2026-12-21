@@ -37,6 +37,15 @@ nonisolated struct ModelFiles {
         return (selected ? custom : folder).appending(path: language.rawValue)
     }
 
+    func recognitionArguments(model: URL, matchingPhrases: Bool) -> [String] {
+        if matchingPhrases { return [model.path, "--phrases"] }
+        if !downloadsEnglish, model == folder.appending(path: "en"),
+           FileManager.default.fileExists(atPath: model.path + ".lm.safetensors") {
+            return [model.path, "--english-lm"]
+        }
+        return [model.path]
+    }
+
     struct Asset: Decodable {
         let url: URL
         let sha: String

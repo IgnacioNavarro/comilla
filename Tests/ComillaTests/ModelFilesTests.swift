@@ -26,6 +26,24 @@ struct ModelFilesTests {
         }
     }
 
+    @Test func englishLMOnlyAppliesToBundledFreeDictation() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = ModelFiles(contents: root, support: root)
+        try FileManager.default.createDirectory(at: files.folder, withIntermediateDirectories: true)
+        let english = files.folder.appending(path: "en")
+        func arguments(_ model: URL) -> [String] {
+            files.recognitionArguments(model: model, matchingPhrases: false)
+        }
+        #expect(arguments(english) == [english.path])
+        try Data([1]).write(to: english.appendingPathExtension("lm.safetensors"))
+        #expect(arguments(english) == [english.path, "--english-lm"])
+        #expect(files.recognitionArguments(model: english, matchingPhrases: true) == [english.path, "--phrases"])
+        for other in [files.folder.appending(path: "es"), root.appending(path: "en")] {
+            try Data([1]).write(to: other.appendingPathExtension("lm.safetensors"))
+            #expect(arguments(other) == [other.path])
+        }
+    }
+
     @Test func rejectsChangedDownloads() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let asset = ModelFiles.Asset(url: root, sha: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

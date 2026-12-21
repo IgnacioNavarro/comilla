@@ -14,6 +14,23 @@ Model::Model(const string& path) : weights(load_safetensors(path + ".safetensors
         throw std::runtime_error("Mismatched vocabulary");
 }
 
+// Keep the optional subword model separate so custom imports still validate
+// against the original English visual network.
+void Model::loadEnglishLM(const string& path) {
+    auto lm = load_safetensors(path).first;
+    if (vocabulary.size() != 5049 || lm.at("embed.weight").shape(0) != vocabulary.size()
+        || lm.at("decoder.weight").shape(0) != vocabulary.size())
+        throw std::runtime_error("Mismatched English language model");
+    for (auto& [key, value] : lm) weights.emplace("lm." + key, std::move(value));
+    englishLM = true;
+}
+
+int Model::beamWidth(bool draft) const {
+    // Use the upstream search width only once the utterance is complete.
+    if (englishLM && !draft) return 40;
+    return vocabulary.size() < 100 ? 12 : 6;
+}
+
 array Model::linear(const array& x, const string& name) const {
     return addmm(weights.at(name + ".bias"), x, transpose(weights.at(name + ".weight")));
 }
@@ -124,7 +141,7 @@ array Model::encode(const std::vector<uint8_t>& pixels, bool draft) {
 
 array Model::attend(const array& x, const Keys& keys, const string& name) const {
     auto q = heads(linear(x, name + ".linear_q"));
-    // The Spanish language model attends once per character in 16 layers.
+    // The language model attends once per token in 16 layers.
     // Fusion saves time but changes rounding, so use it only for drafts.
     if (isDraft && name.starts_with("lm.")) {
         auto output = fast::scaled_dot_product_attention(q, keys.k, keys.v, 0.125f);
@@ -157,8 +174,9 @@ array Model::step(const std::vector<int>& tokens, const std::vector<int>& parent
         x = x + feed(norm(x, p + ".norm3"), p + ".feed_forward");
     }
     auto scores = logProb(linear(norm(x, "decoder.after_norm"), "decoder.output_layer"));
-    if (weights.contains("lm.embed.weight")) {
-        // Spanish uses a character vocabulary and a companion language model.
+    if (weights.contains("lm.embed.weight") && !(englishLM && isDraft)) {
+        // Auto-AVSR uses different fusion weights for English subwords and Spanish characters.
+        float weight = englishLM ? 0.3f : 0.4f;
         auto y = linear(take(weights.at("lm.embed.weight"), ids, 0), "lm.encoder.embed.0");
         y = maximum(norm(y, "lm.encoder.embed.1", 1e-5f), array(0));
         for (int i = 0; i < 16; ++i) {
@@ -166,7 +184,7 @@ array Model::step(const std::vector<int>& tokens, const std::vector<int>& parent
             y = y + update(norm(y, p + ".norm_mha"), rows, p + ".self_attn");
             y = y + feed(norm(y, p + ".norm_ff"), p + ".feed_forward");
         }
-        scores = scores + (0.4f / 0.9f) * logProb(linear(norm(y, "lm.encoder.after_norm"), "lm.decoder"));
+        scores = scores + (weight / 0.9f) * logProb(linear(norm(y, "lm.encoder.after_norm"), "lm.decoder"));
     }
     return scores;
 }

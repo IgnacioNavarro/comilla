@@ -10,7 +10,7 @@ static string decode(Model& model, const std::vector<uint8_t>& pixels, const Phr
     auto ctc = model.encode(pixels, draft);
     mlx::core::eval(ctc);
     int size = model.vocabulary.size(), eos = size - 1;
-    int width = size < 100 ? 12 : 6;
+    int width = model.beamWidth(draft);
     Search search{ctc.data<float>(), ctc.shape(0), size};
     if (!phrases.empty()) return std::to_string(search.match(phrases));
     std::vector<Beam> beams{search.start()};
@@ -83,10 +83,13 @@ int main(int argc, char** argv) {
             lip::pack(argv[2], argv[3], argv[4]);
             return 0;
         }
-        if (argc != 2 && !(argc == 3 && std::string(argv[2]) == "--phrases")) return 2;
+        bool englishLM = argc == 3 && std::string(argv[2]) == "--english-lm";
+        if (argc != 2 && !englishLM && !(argc == 3 && std::string(argv[2]) == "--phrases")) return 2;
         lip::Model model(argv[1]);
         lip::Phrases phrases;
-        if (argc == 3) {
+        if (englishLM) {
+            model.loadEnglishLM(std::string(argv[1]) + ".lm.safetensors");
+        } else if (argc == 3) {
             // Read token IDs through the same pipe. Keep private phrases out of argv.
             std::string line;
             while (std::getline(std::cin, line) && !line.empty()) {

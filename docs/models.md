@@ -42,6 +42,38 @@ Use the English Auto-AVSR Base visual network and the same 5,049 tokens in the s
 
 Comilla keeps one custom copy in `~/Library/Application Support/Comilla/Models/custom-en-v1`. It leaves the original file alone. Switching to the default keeps the custom copy for later. To remove the copy, select the default, quit Comilla and move only `custom-en-v1` to the Trash. Spanish beta uses its own files.
 
+## Experimental English language model
+
+For private evaluation, run `Scripts/build.sh en-lm` and open `.build/Comilla.app`.
+Select the default English model. This build scores word sequences with the
+[Auto-AVSR English subword language model](https://github.com/AV-LLM/AVSR/blob/master/configs/LRS3_V_WER19.1.ini)
+on completed utterances. It uses the upstream language model weight of 0.3
+and beam width of 40. Live drafts still use six beams without the extra model.
+Words already typed from a draft cannot be revised by the final pass.
+Saved phrases and custom visual models skip this step. Run `Scripts/build.sh en`
+to return to the standard build.
+
+The build uses the beta Python dependencies to convert a separate
+[215 MB checkpoint](https://huggingface.co/Amanvir/lm_en_subword/tree/f4e39b6d0904b2a900c53a2fff0377796c797bdc)
+to FP16. It verifies the SHA-256 before loading weights. The mirror does not
+specify redistribution rights. Keep this experiment local. The disk image and
+ordinary builds do not download or bundle this file.
+
+The extra scoring can slow down recognition. Use `Scripts/test.sh` to check
+the English clip. To compare the same 88 × 88 grayscale frames directly, run
+the helper with and without the flag on the same input stream.
+
+```sh
+contents=.build/Comilla.app/Contents
+"$contents/MacOS/lipread" "$contents/Resources/Models/en" < frames.bin
+"$contents/MacOS/lipread" "$contents/Resources/Models/en" --english-lm < frames.bin
+```
+
+Each clip starts with a little-endian 32-bit frame count followed by the raw
+pixels, one byte per pixel. Use 1 to 400 frames per clip. The published LRS3
+result measures voiced speech on video. It does not predict accuracy when
+you mouth words silently.
+
 ## Spanish beta
 
 Spanish recognition makes frequent errors. It remains separate from the English release. See [the recognition checks](evaluation.md). Use the beta only for research and private study under the [Spanish model license](../Resources/Licenses/Spanish.txt).

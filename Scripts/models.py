@@ -115,16 +115,33 @@ def prepare(language, previous, helper):
             (stage / f"packed.{ext}").replace(MODELS / f"{language}.{ext}")
 
 
+def prepare_english_lm():
+    from safetensors.torch import save_file
+    import torch
+
+    checkpoint = fetch("en-lm.pth",
+                       "https://huggingface.co/Amanvir/lm_en_subword/resolve/"
+                       "f4e39b6d0904b2a900c53a2fff0377796c797bdc/model.pth",
+                       "c75aa39020dec98f432c8689b145d3f4cc407d4daa90a0c64202386c34f83c18")
+    weights = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    with tempfile.TemporaryDirectory(dir=MODELS) as scratch:
+        output = Path(scratch) / "en.lm.safetensors"
+        save_file({key: value.half().contiguous() for key, value in weights.items()}, output)
+        output.replace(MODELS / output.name)
+
+
 def prepare_languages(mode, previous, helper):
     languages = ["en", "es"] if mode == "beta" else ["en"]
     for language in languages:
         prepare(language, previous, helper)
+    if mode == "en-lm":
+        prepare_english_lm()
     return languages
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["en", "beta"], nargs="?", default="en")
+    parser.add_argument("mode", choices=["en", "en-lm", "beta"], nargs="?", default="en")
     parser.add_argument("--helper", type=Path, required=True)
     parser.add_argument("--reuse-from", type=Path)
     args = parser.parse_args()

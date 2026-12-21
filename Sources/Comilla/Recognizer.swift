@@ -157,7 +157,8 @@ private nonisolated struct Session: Sendable {
 
     @concurrent
     static func open(contents: URL, language: Language, phrases: Phrases?) async throws -> Session {
-        let model = ModelFiles(contents: contents).model(for: language)
+        let files = ModelFiles(contents: contents)
+        let model = files.model(for: language)
         let process = Process()
         let input = Pipe(), output = Pipe()
         process.executableURL = contents.appending(path: "MacOS/lipread")
@@ -166,7 +167,7 @@ private nonisolated struct Session: Sendable {
             guard phrases.language == language else { throw Recognizer.Failure.noMatch }
             header = try phrases.header(vocabulary: model.appendingPathExtension("txt"))
         }
-        process.arguments = header.isEmpty ? [model.path] : [model.path, "--phrases"]
+        process.arguments = files.recognitionArguments(model: model, matchingPhrases: !header.isEmpty)
         process.standardInput = input
         process.standardOutput = output
         let writer = input.fileHandleForWriting

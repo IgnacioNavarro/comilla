@@ -42,6 +42,17 @@ class ModelTests(unittest.TestCase):
                 with self.assertRaises(models.Unavailable):
                     models.prepare_languages(mode, None, "helper")
 
+    def test_english_lm_is_opt_in_and_keeps_the_base_model(self):
+        for mode in ("en", "en-lm", "beta"):
+            with patch.object(models, "prepare") as prepare, patch.object(models, "prepare_english_lm") as lm:
+                languages = models.prepare_languages(mode, None, "helper")
+                if mode == "en-lm":
+                    self.assertEqual(languages, ["en"])
+                    prepare.assert_called_once_with("en", None, "helper")
+                    lm.assert_called_once_with()
+                else:
+                    lm.assert_not_called()
+
     def test_bad_checksum_always_stops_the_build(self):
         with self.download(b"unexpected bytes"):
             with self.assertRaisesRegex(ValueError, "SHA-256"):
