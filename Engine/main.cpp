@@ -6,12 +6,13 @@
 namespace lip {
 using Phrases = std::vector<std::vector<int>>;
 
-static string decode(Model& model, const std::vector<uint8_t>& pixels, const Phrases& phrases, bool draft) {
+static string decode(Model& model, const std::vector<uint8_t>& pixels, const Phrases& phrases,
+                     const Vocabulary& vocabulary, bool draft) {
     auto ctc = model.encode(pixels, draft);
     mlx::core::eval(ctc);
     int size = model.vocabulary.size(), eos = size - 1;
     int width = size < 100 ? 12 : 6;
-    Search search{ctc.data<float>(), ctc.shape(0), size};
+    Search search{ctc.data<float>(), ctc.shape(0), size, vocabulary};
     if (!phrases.empty()) return std::to_string(search.match(phrases));
     std::vector<Beam> beams{search.start()};
     Beam best;
@@ -38,8 +39,10 @@ static string decode(Model& model, const std::vector<uint8_t>& pixels, const Phr
             int count = std::min(width + 2, int(candidates.size()));
             std::partial_sort(candidates.begin(), candidates.begin() + count, candidates.end(),
                               [&](int a, int b) { return scores[a] > scores[b]; });
-            for (int i = 0; i < count; ++i) {
-                int id = candidates[i];
+            std::vector<int> ids(candidates.begin(), candidates.begin() + count);
+            for (int id : vocabulary.next(beams[row]))
+                if (std::find(ids.begin(), ids.begin() + count, id) == ids.begin() + count) ids.push_back(id);
+            for (int id : ids) {
                 auto b = search.extend(beams[row], row, id, scores[id]);
                 if (b.score > best.score) next.push_back(std::move(b));
             }
@@ -83,7 +86,8 @@ int main(int argc, char** argv) {
             lip::pack(argv[2], argv[3], argv[4]);
             return 0;
         }
-        if (argc != 2 && !(argc == 3 && std::string(argv[2]) == "--phrases")) return 2;
+        std::string list = argc == 3 ? argv[2] : "";
+        if (argc != 2 && list != "--phrases" && list != "--vocabulary") return 2;
         lip::Model model(argv[1]);
         lip::Phrases phrases;
         if (argc == 3) {
@@ -100,6 +104,12 @@ int main(int argc, char** argv) {
             }
             if (phrases.empty()) return 2;
         }
+        // Both lists use the same format. Phrases replace dictation. Vocabulary guides it.
+        lip::Vocabulary vocabulary(model.vocabulary, {});
+        if (list == "--vocabulary") {
+            vocabulary = {model.vocabulary, phrases};
+            phrases.clear();
+        }
         uint32_t frames;
         while (std::cin.read(reinterpret_cast<char*>(&frames), sizeof(frames))) {
             constexpr uint32_t draftFlag = 1u << 31;
@@ -108,7 +118,7 @@ int main(int argc, char** argv) {
             if (frames == 0 || frames > 400) return 2;
             std::vector<uint8_t> pixels(frames * 88 * 88);
             if (!std::cin.read(reinterpret_cast<char*>(pixels.data()), pixels.size())) return 2;
-            std::cout << lip::decode(model, pixels, phrases, draft) << std::endl;
+            std::cout << lip::decode(model, pixels, phrases, vocabulary, draft) << std::endl;
         }
         return std::cin.gcount() == 0 ? 0 : 2;
     } catch (const std::exception& e) {
