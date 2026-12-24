@@ -32,12 +32,13 @@ struct Dashboard: View {
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 7)
-        .frame(width: 402, height: 493)
+        .frame(width: 402, height: 537)
         .background(scheme == .dark ? Color(white: 0.145) : Color(red: 0.982, green: 0.978, blue: 0.97))
         .tint(.coral)
         .sheet(item: $state.sheet) { sheet in
             switch sheet {
-            case .phrases: PhraseEditor(state: state)
+            case .phrases: PhraseEditor(state: state, list: state.phrases)
+            case .vocabulary: PhraseEditor(state: state, list: state.vocabulary)
             case .settings: ComillaSettings(state: state)
             }
         }
@@ -89,20 +90,11 @@ struct Dashboard: View {
             }
             .frame(height: 44)
             Divider().padding(.leading, 30)
-            Button { state.show(.phrases) } label: {
-                HStack(spacing: 8) {
-                    setting("text.quote", "Saved phrases")
-                    Spacer()
-                    Text(state.phrases.enabled ? "\(state.phrases.lines.count) active" : "Off")
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.trailing, 4)
-                .frame(height: 43).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Save phrases for \(state.language.title)")
+            listRow("text.quote", "Saved phrases", state.phrases, active: state.phrases.enabled)
+            Divider().padding(.leading, 30)
+            // Saved phrases replace free dictation, so the vocabulary has no effect then.
+            listRow("character.book.closed", "Vocabulary", state.vocabulary,
+                    active: state.vocabulary.enabled && !state.phrases.enabled)
             Divider().padding(.leading, 30)
             HStack(spacing: 16) {
                 setting("keyboard", "Shortcuts")
@@ -124,6 +116,23 @@ struct Dashboard: View {
             }
             .frame(height: 43)
         }
+    }
+
+    private func listRow(_ symbol: String, _ title: String, _ list: Phrases, active: Bool) -> some View {
+        Button { state.show(list.kind == .phrases ? .phrases : .vocabulary) } label: {
+            HStack(spacing: 8) {
+                setting(symbol, title)
+                Spacer()
+                Text(active ? "\(list.lines.count) active" : "Off")
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.trailing, 4)
+            .frame(height: 43).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Edit \(title.lowercased()) for \(state.language.title)")
     }
 
     private func setting(_ symbol: String, _ title: String) -> some View {
@@ -181,6 +190,7 @@ struct ComillaOptions: View {
             Button("Open Comilla") { state.openWindow() }
             if ready {
                 Button("Saved phrases…") { state.show(.phrases) }.disabled(!state.canConfigure)
+                Button("Vocabulary…") { state.show(.vocabulary) }.disabled(!state.canConfigure)
             }
             Divider()
         }
@@ -383,27 +393,30 @@ private func duration(_ seconds: Int) -> String {
 
 private struct PhraseEditor: View {
     let state: Dictation
+    let kind: Phrases.Kind
     @State private var draft: String
     @State private var enabled: Bool
     @Environment(\.dismiss) private var dismiss
 
-    init(state: Dictation) {
+    init(state: Dictation, list: Phrases) {
         self.state = state
-        let list = state.phrases
+        kind = list.kind
         _draft = State(initialValue: list.lines.joined(separator: "\n"))
         _enabled = State(initialValue: list.enabled || list.lines.isEmpty)
     }
 
     var body: some View {
-        let list = Phrases(state.language, text: draft, enabled: enabled)
+        let phrases = kind == .phrases
+        let list = Phrases(state.language, kind: kind, text: draft, enabled: enabled || !phrases)
         let problem = list.problem
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Saved phrases").font(.title2.bold())
+                Text(phrases ? "Saved phrases" : "Vocabulary").font(.title2.bold())
                 Spacer()
                 Text(state.language.title).foregroundStyle(.secondary)
             }
-            Text("Enter one phrase per line. Keep each one under ten seconds. Pause between phrases when you dictate.")
+            Text(phrases ? "Enter one phrase per line. Keep each one under ten seconds. Pause between phrases when you dictate."
+                : "Enter one name or technical term per line. Comilla favors these when you dictate and keeps your spelling.")
                 .fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $draft).font(.body).scrollContentBackground(.hidden)
                 .padding(8).frame(height: 148)
@@ -411,13 +424,14 @@ private struct PhraseEditor: View {
                 .overlay { RoundedRectangle(cornerRadius: 10).stroke(.quaternary) }
                 .overlay(alignment: .topLeading) {
                     if draft.isEmpty {
-                        Text(state.language == .english ? "I’ll be right back.\nCan I call you later?" :
+                        Text(!phrases ? "Kubernetes\nPostgres\nGraphQL" :
+                            state.language == .english ? "I’ll be right back.\nCan I call you later?" :
                             "Vuelvo enseguida.\n¿Te puedo llamar luego?")
                             .foregroundStyle(.tertiary).padding(.horizontal, 13).padding(.top, 8)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
-                .accessibilityLabel("Phrases")
+                .accessibilityLabel(phrases ? "Phrases" : "Terms")
             HStack(alignment: .firstTextBaseline) {
                 Text(problem ?? "Saved on this Mac only.")
                     .foregroundStyle(problem == nil ? Color.secondary : .orange)
@@ -425,13 +439,17 @@ private struct PhraseEditor: View {
                 Text("\(list.lines.count) / 50").monospacedDigit().foregroundStyle(.secondary)
             }
             .font(.callout)
-            HStack {
-                Text("Match only these phrases")
-                Spacer()
-                Toggle("Match only these phrases", isOn: $enabled)
-                    .labelsHidden().toggleStyle(.switch).disabled(list.lines.isEmpty)
+            if phrases {
+                HStack {
+                    Text("Match only these phrases")
+                    Spacer()
+                    Toggle("Match only these phrases", isOn: $enabled)
+                        .labelsHidden().toggleStyle(.switch).disabled(list.lines.isEmpty)
+                }
             }
-            Text("Turn this off to dictate other words.")
+            Text(phrases ? "Turn this off to dictate other words." : state.phrases.enabled
+                ? "Not used now. In Saved phrases, turn off “Match only these phrases”."
+                : "Add only words you use often. A long list can add wrong words.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Clear") { draft = "" }.disabled(draft.isEmpty)

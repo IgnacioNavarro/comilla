@@ -51,11 +51,12 @@ To [use a compatible English model](docs/models.md#custom-english-model), open *
 | No words appear in the field | Check Accessibility. If it is on, [reconnect this copy](docs/guide.md#the-switch-is-on-but-typing-is-off). |
 | You switched fields | Stop dictation. Click the intended field. Click **Insert** in the floating bar for the remaining words. |
 | A shortcut conflicts | Turn off **Ctrl P** for terminal history or **⌘P** for Print. Use the other shortcut or **Start dictation**. |
+| A name or technical term comes out wrong | Add it to **[Vocabulary](docs/guide.md#vocabulary)**. |
 | A sentence comes out wrong | Use **Saved phrases**. Save one short sentence per line. Enable **Match only these phrases**. Pause after each phrase. |
 
 ## Privacy
 
-Comilla works offline after model setup. Camera frames and the last result stay in memory on your Mac. The app saves no clips or transcript history. It stores settings and saved phrases in local preferences. Clear sensitive phrases before you remove the app.
+Comilla works offline after model setup. Camera frames and the last result stay in memory on your Mac. The app saves no clips or transcript history. It stores settings, saved phrases and vocabulary in local preferences. Clear sensitive entries before you remove the app.
 
 Accessibility lets Comilla read the active field and its selection. Comilla checks focus before writing. It refuses secure fields and secure keyboard input. Some editors do not support direct typing. The destination app controls what happens to text after insertion.
 

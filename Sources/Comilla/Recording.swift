@@ -16,7 +16,7 @@ nonisolated enum Language: String, CaseIterable {
         }
     }
 
-    func format(_ output: String, capitalize: Bool = true) -> String {
+    func format(_ output: String, capitalize: Bool = true, vocabulary: Phrases? = nil) -> String {
         var words = output.split(whereSeparator: \.isWhitespace).map { $0.lowercased() }
         guard !words.isEmpty else { return "" }
         if self == .english {
@@ -24,8 +24,10 @@ nonisolated enum Language: String, CaseIterable {
                 words[i].replaceSubrange(words[i].startIndex...words[i].startIndex, with: "I")
             }
         }
+        words = vocabulary?.restore(words) ?? words
         let text = words.joined(separator: " ")
-        guard capitalize else { return text }
+        // Keep the user's capitals in a term such as iPhone.
+        guard capitalize, words[0] == words[0].lowercased() else { return text }
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 }

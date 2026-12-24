@@ -35,12 +35,12 @@ import Testing
         #expect(menu(state).items.first?.title == "Open Comilla")
     }
 
-    @Test(arguments: [Dictation.Sheet.phrases, .settings])
+    @Test(arguments: [Dictation.Sheet.phrases, .vocabulary, .settings])
     func menuAndShortcutsRespectAnOpenEditor(sheet: Dictation.Sheet) throws {
         let state = Dictation(languages: [.english])
         state.updateAccess(camera: .authorized, typing: true)
         let menu = menu(state)
-        let title = sheet == .phrases ? "Saved phrases…" : "Settings…"
+        let title = sheet == .phrases ? "Saved phrases…" : sheet == .vocabulary ? "Vocabulary…" : "Settings…"
         let item = try #require(menu.item(withTitle: title))
         menu.performActionForItem(at: menu.index(of: item))
         #expect(state.sheet == sheet)

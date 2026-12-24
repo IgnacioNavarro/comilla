@@ -1,12 +1,17 @@
 import Foundation
 
-/// Only phrases that the user saves go into preferences. Each language has its own list.
+/// Only phrases that the user saves go into preferences. Each language has its own lists.
+/// Phrases replace free dictation. Vocabulary helps it with names and technical terms.
 nonisolated struct Phrases {
+    enum Kind: String { case phrases, vocabulary }
+
+    let kind: Kind
     let language: Language
     let lines: [String]
     let enabled: Bool
 
-    init(_ language: Language, text: String, enabled: Bool) {
+    init(_ language: Language, kind: Kind = .phrases, text: String, enabled: Bool) {
+        self.kind = kind
         self.language = language
         lines = text.split(whereSeparator: \.isNewline).map {
             $0.trimmingCharacters(in: .whitespaces)
@@ -14,25 +19,26 @@ nonisolated struct Phrases {
         self.enabled = enabled && !lines.isEmpty
     }
 
-    init(_ language: Language, defaults: UserDefaults = .standard) {
-        self.init(language, text: defaults.string(forKey: "phrases.\(language.rawValue)") ?? "",
-                  enabled: defaults.bool(forKey: "match.\(language.rawValue)"))
+    init(_ language: Language, kind: Kind = .phrases, defaults: UserDefaults = .standard) {
+        self.init(language, kind: kind, text: defaults.string(forKey: "\(kind.rawValue).\(language.rawValue)") ?? "",
+                  enabled: kind == .vocabulary || defaults.bool(forKey: "match.\(language.rawValue)"))
     }
 
     func save(to defaults: UserDefaults = .standard) {
-        defaults.set(lines.joined(separator: "\n"), forKey: "phrases.\(language.rawValue)")
-        defaults.set(enabled, forKey: "match.\(language.rawValue)")
+        defaults.set(lines.joined(separator: "\n"), forKey: "\(kind.rawValue).\(language.rawValue)")
+        if kind == .phrases { defaults.set(enabled, forKey: "match.\(language.rawValue)") }
     }
 
     var problem: String? {
-        guard lines.count <= 50 else { return "Use up to 50 phrases." }
+        guard lines.count <= 50 else { return "Use up to 50 \(kind == .phrases ? "phrases" : "terms")." }
+        let item = kind == .phrases ? "phrase" : "term"
         var seen = Set<String>()
         for (i, line) in lines.enumerated() {
-            guard line.count <= 160 else { return "Shorten phrase \(i + 1) to 160 characters." }
+            guard line.count <= 160 else { return "Shorten \(item) \(i + 1) to 160 characters." }
             guard let text = normalized(line) else {
-                return "Use words and punctuation in phrase \(i + 1). Spell out numbers."
+                return "Use words and punctuation in \(item) \(i + 1). Spell out numbers."
             }
-            guard seen.insert(text).inserted else { return "Phrase \(i + 1) repeats an earlier phrase." }
+            guard seen.insert(text).inserted else { return "\(item.capitalized) \(i + 1) repeats an earlier \(item)." }
         }
         return nil
     }
@@ -51,6 +57,21 @@ nonisolated struct Phrases {
         }
         guard words.contains(where: \.isLetter) else { return nil }
         return words.split(separator: " ").joined(separator: " ")
+    }
+
+    /// Put the user's spelling and capitals back into dictated words.
+    func restore(_ words: [String]) -> [String] {
+        let terms = lines.compactMap { line in
+            normalized(line).map { (words: $0.split(separator: " ").map(String.init), line: line) }
+        }.sorted { $0.words.count > $1.words.count }
+        var result = [String]()
+        var rest = words[...]
+        while let word = rest.first {
+            let term = terms.first { rest.prefix($0.words.count).map { $0.lowercased() } == $0.words }
+            result.append(term?.line ?? word)
+            rest = rest.dropFirst(term?.words.count ?? 1)
+        }
+        return result
     }
 
     /// The English vocabulary has subwords. Spanish has one token per character.

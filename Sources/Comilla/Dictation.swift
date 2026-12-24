@@ -24,11 +24,13 @@ final class Dictation {
         didSet {
             UserDefaults.standard.set(language.rawValue, forKey: "language")
             phrases = Phrases(language)
+            vocabulary = Phrases(language, kind: .vocabulary)
         }
     }
     private(set) var phrases: Phrases
+    private(set) var vocabulary: Phrases
     enum Sheet: String, Identifiable {
-        case phrases, settings
+        case phrases, vocabulary, settings
         var id: String { rawValue }
     }
     var sheet: Sheet?
@@ -46,11 +48,12 @@ final class Dictation {
         let selected = languages.first { $0.rawValue == preferred } ?? languages.first ?? .english
         language = selected
         phrases = Phrases(selected)
+        vocabulary = Phrases(selected, kind: .vocabulary)
     }
 
     func save(_ list: Phrases) {
         list.save()
-        phrases = list
+        if list.kind == .phrases { phrases = list } else { vocabulary = list }
     }
 
     private(set) var phase = Phase.idle {
@@ -234,7 +237,7 @@ final class Dictation {
                 cancel(with: .problem("Allow camera access"))
                 return
             }
-            let stream = Recognizer(language: language, phrases: phrases)
+            let stream = Recognizer(language: language, phrases: phrases, vocabulary: vocabulary)
             recognizer = stream
             do {
                 try await camera.start { [weak self] frame in self?.receive(frame) }
