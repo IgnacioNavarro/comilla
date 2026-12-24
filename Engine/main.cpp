@@ -88,6 +88,8 @@ int main(int argc, char** argv) {
         }
         std::string list = argc == 3 ? argv[2] : "";
         if (argc != 2 && list != "--phrases" && list != "--vocabulary") return 2;
+        // Each clip length leaves new buffers in the MLX cache. Without a limit it grows to several GB.
+        mlx::core::set_cache_limit(size_t(512) << 20);
         lip::Model model(argv[1]);
         lip::Phrases phrases;
         if (argc == 3) {
