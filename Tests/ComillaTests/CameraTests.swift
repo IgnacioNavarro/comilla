@@ -143,13 +143,13 @@ struct RecognitionTests {
         #expect(!installed.isEmpty)
     }
 
-    @MainActor private func transcribe(_ language: Language, phrases: Phrases? = nil,
+    @MainActor private func transcribe(_ language: Language, phrases: Phrases? = nil, vocabulary: Phrases? = nil,
                                        loseFocus: Bool = false) async throws -> String {
         let clip = build.appending(path: "fixtures/\(language.rawValue).mp4")
         let audio = try await AVURLAsset(url: clip).loadTracks(withMediaType: .audio)
         #expect(audio.isEmpty)
         let tracker = MouthTracker()
-        let recognizer = Recognizer(language: language, phrases: phrases, contents: contents)
+        let recognizer = Recognizer(language: language, phrases: phrases, vocabulary: vocabulary, contents: contents)
         var chunks = [String]()
         var partials = 0
         let live = phrases?.enabled != true
@@ -186,6 +186,18 @@ struct RecognitionTests {
         let text = try await transcribe(.english).lowercased()
         #expect(text.contains("part of the paradise papers"))
         #expect(text.contains("this weekend"))
+    }
+
+    @Test(.enabled(if: installed.contains(.english))) func vocabularyKeepsTheSentenceAndTheSavedSpelling() async throws {
+        let list = Phrases(.english, kind: .vocabulary, text: "Kubernetes\nParadise Papers\nGraphQL", enabled: true)
+        let text = try await transcribe(.english, vocabulary: list)
+        #expect(text == "So this is part of the Paradise Papers that came out this weekend")
+    }
+
+    @Test(.enabled(if: installed.contains(.spanish))) func spanishVocabulary() async throws {
+        let list = Phrases(.spanish, kind: .vocabulary, text: "Honduras", enabled: true)
+        let text = try await transcribe(.spanish, vocabulary: list)
+        #expect(text.contains("soy de Honduras"))
     }
 
     @Test(.enabled(if: installed.contains(.spanish))) func spanishVideo() async throws {

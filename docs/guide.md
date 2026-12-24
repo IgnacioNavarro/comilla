@@ -83,6 +83,14 @@ Mouth one saved phrase. Pause for about a second before the next one. Comilla wa
 
 Each language has its own list of up to 50 phrases. Each phrase can have up to 160 characters. Turn off **Match only these phrases** to return to free dictation. Click **Clear** and **Save** to remove a list.
 
+## Vocabulary
+
+For names and technical terms, click **Vocabulary**. Enter one term per line. Spell out numbers. Click **Save**. You can still dictate any other words.
+
+Comilla favors these terms when your lips fit them. It types your spelling and capitals, such as GraphQL. It can still miss a term. It can also type a term that you did not say. Add only words you use often.
+
+Each language has its own list of up to 50 terms. The list has no effect while **Match only these phrases** is on.
+
 ## Update or remove Comilla
 
 Keep any unsent text. Click the smiling quotes in the menu bar. Choose **Quit Comilla**. Closing the window leaves the app in the menu bar.
@@ -90,4 +98,4 @@ Keep any unsent text. Click the smiling quotes in the menu bar. Choose **Quit Co
 - **Disk image update** — Open the new DMG. Drag the app into the same Applications folder. Eject the image. Launch the installed copy. Recheck permissions.
 - **Source update** — Run `Scripts/install.sh` from the new source folder. The installer checks the previous app and reuses matching model files. It prints a backup path inside `.build`. Move that backup to a safe place before you remove the build folder. Reopen Comilla and check both permissions.
 - **Restore a source build** — Quit Comilla. Move the new app out of `~/Applications`. Move the backup there and remove the final `.backup` from its name. Recheck permissions.
-- **Remove** — Clear saved phrases for each language first if you want to delete them. Quit Comilla. Turn off its permissions. Move the app to the Trash. Move `~/Library/Application Support/Comilla/Models` to the Trash to remove downloaded models and imported copies. A source folder can still contain models, build files and backups. Removing the app leaves its local preferences in place.
+- **Remove** — Clear saved phrases and vocabulary for each language first if you want to delete them. Quit Comilla. Turn off its permissions. Move the app to the Trash. Move `~/Library/Application Support/Comilla/Models` to the Trash to remove downloaded models and imported copies. A source folder can still contain models, build files and backups. Removing the app leaves its local preferences in place.

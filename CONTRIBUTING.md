@@ -48,7 +48,7 @@ During dictation, the camera sends video frames to Apple Vision. The app looks f
 
 Free dictation starts checking after about 0.8 seconds of movement. It checks again about every 0.4 seconds. The app waits for successive readings to agree before it types. If the model changes a word, the app waits for more context. A pause or stop sends the last words. If the model falls behind, the app skips older drafts and keeps each complete phrase. It splits long stretches of speech near closed lips. Actual delays depend on the Mac and the speaker.
 
-Dictation needs no server, account or network connection. It does not save clips or a transcript history. The last result stays in memory until you clear it, start again or quit. It stores settings and saved phrases in local preferences. With Accessibility enabled, it checks the focused field, selection and resulting text. It skips secure fields and secure keyboard input. Some editors do not support direct insertion.
+Dictation needs no server, account or network connection. It does not save clips or a transcript history. The last result stays in memory until you clear it, start again or quit. It stores settings, saved phrases and vocabulary in local preferences. With Accessibility enabled, it checks the focused field, selection and resulting text. It skips secure fields and secure keyboard input. Some editors do not support direct insertion.
 
 ## Dependencies
 

@@ -27,6 +27,19 @@ The free dictation checks used prepared mouth crops. The simulation compared pre
 
 The saved phrase checks included the answer in each list. The English list had 44 entries. The Spanish list had 20. A separate test with each answer removed produced four false matches in 88 trials. The silent English videos show only the lips. Those checks used rescaled and padded crops directly in the recognizer. The full-face video tests used Vision. Neither test measures the user's live camera.
 
+## Vocabulary
+
+This check used 150 muted LRS3 clips and a list of 50 less common words from them. The list contained 53 of the spoken words. We chose the strength of the vocabulary on 150 other clips. Blurred clips imitate harder conditions. They do not replace a test with silent speech.
+
+| Clips | Listed words found | Listed words added by mistake | Word error rate |
+| --- | ---: | ---: | ---: |
+| Without vocabulary | 36 of 53 | 0 | 27.0% |
+| With vocabulary | 43 of 53 | 5 | 25.9% |
+| Blurred, without vocabulary | 14 of 53 | 3 | 71.8% |
+| Blurred, with vocabulary | 22 of 53 | 21 | 69.7% |
+
+A list of 25 technical terms that nobody said added none of them to the 150 clear clips. We have no clips of people who say technical terms.
+
 ## Evaluation material
 
 The build contains no test footage. The test script uses a [TorchAudio face clip](https://download.pytorch.org/torchaudio/doc-assets/avsr/original.gif), the [MultiVSR English example](https://github.com/Sindhu-Hegde/multivsr) and [Wikitongues, Azariah speaking Spanish](https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Azariah_speaking_Spanish.webm). The Spanish test excerpt runs from 6.689 to 11.769 seconds. The script resizes it and samples it at 25 fps.
