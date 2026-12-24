@@ -1,5 +1,10 @@
 name: Test Comilla
-on: [push, pull_request]
+# A push to a pull request branch already runs the pull_request event.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
 
 permissions:
   contents: read
