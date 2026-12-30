@@ -50,6 +50,7 @@ final class Recognizer {
     /// Return false from onText to keep a partial result open to corrections.
     /// A final result ends the utterance, even when it stays in the app.
     func run(onDraft: (String) -> Void = { _ in },
+             onSkip: () -> Void = {},
              onText: (_ text: String, _ final: Bool) async -> Bool) async throws {
         var session: Session?
         defer { session?.close() }
@@ -71,7 +72,10 @@ final class Recognizer {
                 var candidate = words
                 let chunk: String
                 if let phrases {
-                    guard let i = Int(line), phrases.lines.indices.contains(i) else { continue }
+                    guard let i = Int(line), phrases.lines.indices.contains(i) else {
+                        onSkip()
+                        continue
+                    }
                     chunk = phrases.lines[i]
                 } else {
                     let text = language.format(line, capitalize: capitalize, vocabulary: vocabulary)

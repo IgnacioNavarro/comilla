@@ -10,9 +10,12 @@ struct SetupGuide: View {
     @State private var requesting = false
     @State private var checked = false
     @State private var wordCount = 1
+    @State private var freeDictation = false
 
     private var light: Bool { scheme == .light }
     private var example: String { state.language == .english ? "See you tomorrow." : "Hasta mañana." }
+    /// Saved phrases work best with silent speech, so offer them before free dictation.
+    private var offersPhrases: Bool { state.phrases.lines.isEmpty && state.transcript.isEmpty && !freeDictation }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -64,7 +67,8 @@ struct SetupGuide: View {
         case .camera: "Type with your lips"
         case .typing: state.hasAccess ? "Direct typing is on" : "Type in other apps"
         case .repair: "Reconnect Comilla"
-        case .practice: "Try a short sentence"
+        case .practice where offersPhrases: "Start with saved phrases"
+        case .practice: state.phrases.enabled ? "Try a saved phrase" : "Try a short sentence"
         }
     }
 
@@ -82,6 +86,8 @@ struct SetupGuide: View {
             return "Accessibility lets Comilla read the field you select and type at your cursor. In System Settings, turn on Comilla under Accessibility."
         case .repair:
             return "If Comilla or Silent Prompt is listed, select that entry and click −. Click + to add this copy of Comilla. Turn it on."
+        case .practice where offersPhrases:
+            return "Save full sentences that you use often. Comilla recognizes them best. Free dictation gets most silent words wrong."
         case .practice:
             let phrase = state.phrases.enabled ? "one of your saved phrases." : "“\(example)”"
             if state.activeKeys.isEmpty {
@@ -132,6 +138,17 @@ struct SetupGuide: View {
                 }
             }
             .padding(15).frame(width: 260)
+            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+        case .practice where offersPhrases:
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Saved phrases", systemImage: "text.quote")
+                    .font(.system(size: 14, weight: .semibold))
+                Divider()
+                ForEach(PhraseEditor.examples(state.language), id: \.self) { Text($0) }
+                    .font(.system(size: 13))
+            }
+            .padding(15).frame(width: 260, alignment: .leading)
             .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
             .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
         case .practice:
@@ -191,6 +208,8 @@ struct SetupGuide: View {
                 state.refreshAccess()
                 checked = true
             }.buttonStyle(.plain)
+        } else if step == .practice && offersPhrases {
+            Button("Try free dictation") { freeDictation = true }.buttonStyle(.plain)
         } else if step == .practice && state.transcript.isEmpty && !state.activeKeys.isEmpty {
             Text("Practice uses the camera and keeps the text here.")
                 .font(.callout).foregroundStyle(.secondary)
@@ -215,6 +234,7 @@ struct SetupGuide: View {
         case .camera where state.cameraAccess == .notDetermined: "Continue to camera access"
         case .camera: "Continue"
         case .typing, .repair: state.hasAccess ? "Continue" : "Open Accessibility Settings"
+        case .practice where offersPhrases: "Add saved phrases"
         case .practice where !state.transcript.isEmpty: "Return to my text"
         case .practice: state.activeKeys.isEmpty ? "Start dictation" : "Practice in Comilla"
         }
@@ -237,6 +257,7 @@ struct SetupGuide: View {
             } else {
                 state.openSettings(.accessibility)
             }
+        case .practice where offersPhrases: state.sheet = .phrases
         case .practice:
             state.finishSetup()
             if state.transcript.isEmpty {

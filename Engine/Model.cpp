@@ -144,7 +144,8 @@ array Model::update(const array& x, const array& parents, const string& name) {
     return attend(x, next, name);
 }
 
-array Model::step(const std::vector<int>& tokens, const std::vector<int>& parents, int position) {
+array Model::step(const std::vector<int>& tokens, const std::vector<int>& parents, int position,
+                  bool useLanguageModel) {
     int count = tokens.size();
     auto ids = array(tokens.begin(), {count, 1}, int32);
     auto rows = array(parents.begin(), {count}, int32);
@@ -157,7 +158,7 @@ array Model::step(const std::vector<int>& tokens, const std::vector<int>& parent
         x = x + feed(norm(x, p + ".norm3"), p + ".feed_forward");
     }
     auto scores = logProb(linear(norm(x, "decoder.after_norm"), "decoder.output_layer"));
-    if (weights.contains("lm.embed.weight")) {
+    if (useLanguageModel && weights.contains("lm.embed.weight")) {
         // Spanish uses a character vocabulary and a companion language model.
         auto y = linear(take(weights.at("lm.embed.weight"), ids, 0), "lm.encoder.embed.0");
         y = maximum(norm(y, "lm.encoder.embed.1", 1e-5f), array(0));

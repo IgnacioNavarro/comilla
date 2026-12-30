@@ -20,12 +20,33 @@ Other checks used **⌘P** with focused fields in a native Mac app and a Chromiu
 | 20 English LRS3 clips | 40 word edits across 132 reference words with complete clips. A simulation of live updates needed 39. |
 | 20 muted Spanish clips | 89 edits across 143 reference words with complete clips. A simulation of live updates needed 87. |
 | 63 silently mouthed English clips | 579 edits across 648 reference words with complete clips. A simulation of live updates needed 590. |
-| Saved phrases on 68 silent English clips from four speakers | 43 correct matches, 20 rejected and 5 over the length limit. |
-| Saved phrases on 20 muted Spanish clips | 17 correct matches and 3 rejected. |
 
 The free dictation checks used prepared mouth crops. The simulation compared predictions every ten frames. It left earlier words in place and skipped previews that would arrive after the clip ended. The results show why free dictation needs review, especially for silent speech.
 
-The saved phrase checks included the answer in each list. The English list had 44 entries. The Spanish list had 20. A separate test with each answer removed produced four false matches in 88 trials. The silent English videos show only the lips. Those checks used rescaled and padded crops directly in the recognizer. The full-face video tests used Vision. Neither test measures the user's live camera.
+The silent English videos show only the lips. Those checks used rescaled and padded crops directly in the recognizer. The full-face video tests used Vision. Neither test measures the user's live camera.
+
+## Saved phrases
+
+This check used silent English clips from ten speakers in the TaL corpus. Each clip ran against 20 random lists of 50 phrases that contained the sentence, and 20 that did not. We chose the rule on five other speakers and ran this test once. The table compares the matcher in 0.4.0 with the new one, which is not in 0.4.0. Both use the same model.
+
+| Silent clips | Typed correctly | Typed a wrong phrase | Typed a phrase when the list did not contain the sentence |
+| --- | ---: | ---: | ---: |
+| 90 full sentences, 0.4.0 | 58% | 10% | 20% |
+| 90 full sentences, new | 97% | under 1% | 6% |
+| 809 pieces of two to four words, 0.4.0 | 28% | 20% | 32% |
+| 809 pieces of two to four words, new | 41% | under 1% | 3% |
+
+Comilla skips the remaining clips. Long phrases work better: the new matcher typed 14% of the two-word pieces, 44% of the three-word pieces and 66% of the four-word pieces. The pieces come from full sentences, and the lists held only pieces with the same number of words. A short phrase that someone mouths alone can give a different result.
+
+Results differ between people: 84% to 100% for sentences and 24% to 51% for pieces. The lists reuse the same 90 recordings, so small differences mean little. For two-word pieces, the new matcher types fewer wrong phrases but no more correct ones. No list held another piece of the same sentence. Avoid saved phrases that contain each other. They cause more wrong matches.
+
+The speakers are adults from England and Scotland who can also speak aloud. They read each sentence from a prompt. The camera showed only the lips, from close up. We have not tested this with a webcam, with deaf people or with people who have no voice. Their results can be much worse.
+
+A Spanish check used 67 muted clips from two speakers and two lists of 33 and 34 phrases. The new matcher typed 59 correctly and none wrong. The one in 0.4.0 typed 51 correctly and two wrong. When the list did not contain the sentence, they typed a phrase in four and eight clips. These speakers spoke aloud. The sample is too small to prove a difference.
+
+A match with 50 phrases took about 0.3 seconds on one M5 Pro Mac.
+
+The matcher scores each phrase twice: with the clip, and with a plain gray video of the same length. The difference shows how much the lips support the phrase. Without it, common words win too often.
 
 ## Vocabulary
 

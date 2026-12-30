@@ -10,7 +10,7 @@ Haz clic en un campo de texto. Pulsa <kbd>Control</kbd> + <kbd>P</kbd> y vocaliz
 
 <p align="center"><img src="docs/images/ready.png" width="340" alt="Ventana de Comilla con la cámara apagada y el dictado en inglés"></p>
 
-**Función experimental.** Algunas palabras se ven iguales en los labios. La lectura en silencio es especialmente difícil. Comilla puede omitir palabras o interpretar mal una frase entera. Prueba primero con frases guardadas. Revisa el texto antes de enviarlo o ejecutar un comando. Consulta los [resultados de las pruebas](docs/evaluation.md).
+**Función experimental.** Algunas palabras se ven iguales en los labios. Al dictar en silencio cualquier texto, la mayoría de las palabras salen mal. Usa frases guardadas y completas. Si no puedes usar la voz, [lee esto primero](docs/guide.md#if-you-cannot-use-your-voice) (en inglés). Revisa el texto antes de enviarlo o ejecutar un comando. Consulta los [resultados de las pruebas](docs/evaluation.md).
 
 ## Instalación
 
@@ -32,9 +32,10 @@ Los botones y el dictado de esta versión están en inglés.
 
 1. Pulsa **Continue to camera access**. Permite el acceso a la cámara.
 2. Para escribir en otras aplicaciones, pulsa **Open Accessibility Settings**. Activa **Comilla** en **Ajustes del Sistema → Privacidad y seguridad → Accesibilidad**. Para practicar solo con la cámara, elige **Try in Comilla without direct typing**.
-3. Pulsa **Done**. Haz clic en un campo de texto o en la línea de comandos de Orca. El primer grupo de palabras puede sustituir el texto seleccionado.
-4. Pulsa **Control P** o **⌘P**. Espera a que aparezca la imagen de tus labios. Mira a la cámara con buena luz. Vocaliza una frase corta en inglés, por ejemplo «See you tomorrow».
-5. Mantén el cursor en su sitio. Haz una pausa entre frases. Pulsa de nuevo el atajo para terminar. Espera a que aparezcan las últimas palabras. Comilla nunca pulsa Intro.
+3. Abre **Saved phrases**. Añade frases completas que uses a menudo, una por línea. Pulsa **Save**.
+4. Pulsa **Done** si la configuración sigue abierta. Haz clic en un campo de texto o en la línea de comandos de Orca. El primer grupo de palabras puede sustituir el texto seleccionado.
+5. Pulsa **Control P** o **⌘P**. Espera a que aparezca la imagen de tus labios. Mira a la cámara con buena luz. Vocaliza una de tus frases guardadas en inglés.
+6. Mantén el cursor en su sitio. Haz una pausa entre frases. Pulsa de nuevo el atajo para terminar. Espera a que aparezcan las últimas palabras. Comilla nunca pulsa Intro.
 
 **Desde la barra de menús.** Haz clic en un campo de texto. Pulsa las comillas sonrientes y elige **Start dictation**. Desde el mismo menú puedes parar el dictado, editar tus frases o repetir la configuración con **Setup…**.
 
@@ -42,7 +43,7 @@ Para [usar un modelo de inglés compatible](docs/models.md#custom-english-model)
 
 ## Frases guardadas
 
-En **Saved phrases**, escribe una frase por línea. Usa palabras para los números. Activa **Match only these phrases** y pulsa **Save**. Vocaliza una sola frase de menos de diez segundos. Haz una pausa de un segundo. Comilla intenta reconocer la frase completa y conserva la ortografía y la puntuación que guardaste. Puede elegir otra frase o descartar la entrada.
+En **Saved phrases**, escribe una frase completa por línea. Comilla suele descartar las frases cortas. Usa palabras para los números. Activa **Match only these phrases** y pulsa **Save**. Vocaliza una sola frase de menos de diez segundos. Haz una pausa de un segundo. Comilla intenta reconocer la frase completa y conserva la ortografía y la puntuación que guardaste. Puede elegir otra frase o descartar la entrada.
 
 Puedes guardar hasta 50 frases de 160 caracteres por idioma. Desactiva **Match only these phrases** para volver al dictado libre.
 

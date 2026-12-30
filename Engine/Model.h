@@ -20,7 +20,8 @@ class Model {
 public:
     explicit Model(const string& path);
     array encode(const std::vector<uint8_t>& pixels, bool draft);
-    array step(const std::vector<int>& tokens, const std::vector<int>& parents, int position);
+    array step(const std::vector<int>& tokens, const std::vector<int>& parents, int position,
+               bool useLanguageModel = true);
     std::vector<string> vocabulary;
 
 private:
