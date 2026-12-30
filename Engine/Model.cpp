@@ -7,11 +7,22 @@ using namespace mlx::core;
 
 // Both visual checkpoints use the same residual network and Conformer.
 // Each attention head has 64 channels, even in the smaller Spanish model.
-Model::Model(const string& path) : weights(load_safetensors(path + ".safetensors").first) {
+Model::Model(Weights loaded, const string& path) : weights(std::move(loaded)) {
     std::ifstream tokens(path + ".txt");
     for (string token; std::getline(tokens, token);) vocabulary.push_back(token);
     if (vocabulary.size() != weights.at("decoder.embed.0.weight").shape(0))
         throw std::runtime_error("Mismatched vocabulary");
+}
+
+std::unique_ptr<Model> Model::open(const string& path) {
+    auto weights = load_safetensors(path + ".safetensors").first;
+    if (Flare::matches(weights)) return std::make_unique<Flare>(std::move(weights), path);
+    return std::make_unique<Model>(std::move(weights), path);
+}
+
+void Model::reset() {
+    history.clear();
+    video.clear();
 }
 
 array Model::linear(const array& x, const string& name) const {
@@ -26,7 +37,7 @@ array Model::feed(const array& x, const string& name) const {
     return linear(maximum(linear(x, name + ".w_1"), array(0)), name + ".w_2");
 }
 
-static array swish(const array& x) { return x * sigmoid(x); }
+array swish(const array& x) { return x * sigmoid(x); }
 
 array Model::features(const array& images) const {
     const string root = "encoder.frontend.";
@@ -61,16 +72,16 @@ static array sinusoid(const array& positions, int width) {
     return astype(reshape(stack({sin(phase), cos(phase)}, -1), {1, -1, width}), float16);
 }
 
-static array heads(const array& x) {
-    return transpose(reshape(x, {x.shape(0), x.shape(1), -1, 64}), {0, 2, 1, 3});
+array heads(const array& x, int size) {
+    return transpose(reshape(x, {x.shape(0), x.shape(1), -1, size}), {0, 2, 1, 3});
 }
 
-static array mergeHeads(const array& x) {
+array mergeHeads(const array& x) {
     return reshape(transpose(x, {0, 2, 1, 3}), {x.shape(0), x.shape(2), -1});
 }
 
 Keys Model::project(const array& x, const string& name) const {
-    return {heads(linear(x, name + ".linear_k")), heads(linear(x, name + ".linear_v"))};
+    return {heads(linear(x, name + ".linear_k"), headSize), heads(linear(x, name + ".linear_v"), headSize)};
 }
 
 array Model::relative(const array& x, const array& positions, const string& name) const {
@@ -87,20 +98,22 @@ array Model::relative(const array& x, const array& positions, const string& name
     return linear(mergeHeads(matmul(scores, v)), name + ".linear_out");
 }
 
-static array logProb(const array& scores) {
+array logProb(const array& scores) {
     auto x = astype(squeeze(scores, 1), float32);
     return x - logsumexp(x, -1, true);
 }
 
-array Model::encode(const std::vector<uint8_t>& pixels, bool draft) {
-    isDraft = draft;
-    history.clear();
-    video.clear();
+array scaled(const std::vector<uint8_t>& pixels) {
     int frames = pixels.size() / (88 * 88);
     auto images = array(pixels.begin(), {1, frames, 88, 88, 1}, uint8);
-    auto gray = astype((astype(images, float32) / 255.f - 0.421f) / 0.165f, float16);
-    auto x = linear(features(gray), "encoder.embed.0");
-    int width = x.shape(-1);
+    return astype((astype(images, float32) / 255.f - 0.421f) / 0.165f, float16);
+}
+
+array Model::encode(const std::vector<uint8_t>& pixels, bool draft) {
+    isDraft = draft;
+    reset();
+    auto x = linear(features(scaled(pixels)), "encoder.embed.0");
+    int frames = x.shape(1), width = x.shape(-1);
     x = x * std::sqrt(float(width));
     auto positions = sinusoid(arange(frames - 1, -frames, -1), width);
     for (int i = 0; i < 12; ++i) {
@@ -123,14 +136,14 @@ array Model::encode(const std::vector<uint8_t>& pixels, bool draft) {
 }
 
 array Model::attend(const array& x, const Keys& keys, const string& name) const {
-    auto q = heads(linear(x, name + ".linear_q"));
+    auto q = heads(linear(x, name + ".linear_q"), headSize);
     // The Spanish language model attends once per character in 16 layers.
     // Fusion saves time but changes rounding, so use it only for drafts.
     if (isDraft && name.starts_with("lm.")) {
         auto output = fast::scaled_dot_product_attention(q, keys.k, keys.v, 0.125f);
         return linear(mergeHeads(output), name + ".linear_out");
     }
-    auto probs = softmax(matmul(q, swapaxes(keys.k, -1, -2)) * 0.125f, -1, true);
+    auto probs = softmax(matmul(q, swapaxes(keys.k, -1, -2)) / std::sqrt(float(headSize)), -1, true);
     return linear(mergeHeads(matmul(probs, keys.v)), name + ".linear_out");
 }
 
@@ -144,22 +157,26 @@ array Model::update(const array& x, const array& parents, const string& name) {
     return attend(x, next, name);
 }
 
-array Model::step(const std::vector<int>& tokens, const std::vector<int>& parents, int position,
-                  bool useLanguageModel) {
-    int count = tokens.size();
-    auto ids = array(tokens.begin(), {count, 1}, int32);
-    auto rows = array(parents.begin(), {count}, int32);
-    auto x = take(weights.at("decoder.embed.0.weight"), ids, 0);
-    x = x * std::sqrt(float(x.shape(-1))) + sinusoid(array({position}), x.shape(-1));
+array Model::decode(array x, const std::vector<int>& parents) {
+    auto rows = array(parents.begin(), {int(parents.size())}, int32);
     for (int i = 0; i < 6; ++i) {
         string p = "decoder.decoders." + std::to_string(i);
         x = x + update(norm(x, p + ".norm1"), rows, p + ".self_attn");
         x = x + attend(norm(x, p + ".norm2"), video[i], p + ".src_attn");
         x = x + feed(norm(x, p + ".norm3"), p + ".feed_forward");
     }
-    auto scores = logProb(linear(norm(x, "decoder.after_norm"), "decoder.output_layer"));
+    return norm(x, "decoder.after_norm");
+}
+
+array Model::step(const std::vector<int>& tokens, const std::vector<int>& parents, int position,
+                  bool useLanguageModel) {
+    auto ids = array(tokens.begin(), {int(tokens.size()), 1}, int32);
+    auto x = take(weights.at("decoder.embed.0.weight"), ids, 0);
+    x = x * std::sqrt(float(x.shape(-1))) + sinusoid(array({position}), x.shape(-1));
+    auto scores = logProb(linear(decode(x, parents), "decoder.output_layer"));
     if (useLanguageModel && weights.contains("lm.embed.weight")) {
         // Spanish uses a character vocabulary and a companion language model.
+        auto rows = array(parents.begin(), {int(parents.size())}, int32);
         auto y = linear(take(weights.at("lm.embed.weight"), ids, 0), "lm.encoder.embed.0");
         y = maximum(norm(y, "lm.encoder.embed.1", 1e-5f), array(0));
         for (int i = 0; i < 16; ++i) {

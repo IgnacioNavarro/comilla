@@ -7,6 +7,7 @@ Comilla’s [MIT License](../LICENSE) covers its original code. The source archi
 | Item | Source and terms |
 | --- | --- |
 | English | [Auto-AVSR](https://github.com/mpc001/auto_avsr#license), [visual checkpoint](https://huggingface.co/nguyenvulebinh/auto_avsr_visual_trlrwlrs2lrs3vox2avsp_base) and [token list](https://github.com/mpc001/auto_avsr/blob/182b62837773ab01052d4ac21ef1d2203ea7d267/spm/unigram/unigram5000_units.txt). The authors license their code under [Apache 2.0](../Resources/Licenses/AutoAVSR.txt). Their note explains that model terms can depend on the training data. |
+| FLARE | [FLARE](https://github.com/jxzhanggg/FLARE) by Jing-Xuan Zhang. The authors share the code and the [checkpoints](https://huggingface.co/Anony94/FLARE-checkpoints) under the [MIT License](../Resources/Licenses/FLARE.txt). Comilla has its own engine code for the lip reader. It does not include or download weights. |
 | Spanish | [Ma, Petridis and Pantic](https://github.com/mpc001/Visual_Speech_Recognition_for_Multiple_Languages#model-zoo). The visual model and the Spanish language model come from this project. The [license](../Resources/Licenses/Spanish.txt) sets conditions for research, private study and comparison. It restricts commercial uses of the content. |
 | MLX | The local app includes [Apple MLX](https://github.com/ml-explore/mlx) and its [MIT notice](../Resources/Licenses/MLX.txt). |
 | Test clips | The optional tests download [public examples](evaluation.md#evaluation-material). They have their own terms. |
@@ -29,7 +30,7 @@ A source install with `Scripts/install.sh` prepares the same English model at bu
 
 ## Custom English model
 
-Version 0.4.0 adds a local model choice for people who have compatible weights. Install the standard English model first. Comilla uses its vocabulary and checks the custom model against its network.
+Version 0.4.0 adds a local model choice for people who have compatible weights. Install the standard English model first. The next version also accepts [FLARE files](#flare).
 
 1. Stop dictation. Click the smiling quotes. Choose **Settings… → Advanced**.
 2. Click **Choose custom model…**. Select one trusted `.safetensors` file. Check its license and source first.
@@ -38,7 +39,23 @@ Version 0.4.0 adds a local model choice for people who have compatible weights. 
 
 <p align="center"><img src="images/advanced.png" width="300" alt="Settings with Advanced open and the button to choose an English model."></p>
 
-Use the English Auto-AVSR Base visual network and the same 5,049 tokens in the same order. Comilla accepts the original SafeTensors layout or the packed Comilla FP16 layout. The file limit is 1 GiB. The native helper checks tensor names, shapes, types and finite values after conversion. These checks cannot establish the training language, token order, source or accuracy. A generic speech, audio or language model will not work.
+### Auto-AVSR Base
+
+Use the English visual network and the same 5,049 tokens in the same order. Comilla checks the file against the installed model. It accepts the original SafeTensors layout or the packed Comilla FP16 layout. The native helper checks tensor names, shapes, types and finite values after conversion. These checks cannot establish the training language, token order, source or accuracy. A generic speech, audio or language model will not work. The file limit for all custom models is 1 GiB.
+
+### FLARE
+
+FLARE is a newer lip reader. The engine runs its lips-only network with 12 attention heads and 1,000 tokens. The file contains its own token list. Make it from a trained checkpoint and the dictionary that comes with FLARE:
+
+```sh
+.venv/bin/python Scripts/flare.py checkpoint.safetensors dictionary.txt comilla-flare.safetensors
+```
+
+The checkpoint needs a trained CTC output layer with the name `ctc`. The public FLARE files do not have this layer, so they do not work without more training. During the import, the helper checks that all values are finite and reads one second of plain gray video.
+
+We trained one FLARE model for Comilla. The [test results](evaluation.md#flare) compare it with the standard model. We have not published the weights. Some of the training videos allow only noncommercial use: the [TaL corpus](https://ultrasuite.github.io/data/tal_corpus/) and [Seamless Interaction](https://github.com/facebookresearch/seamless_interaction).
+
+### Your copy
 
 Comilla keeps one custom copy in `~/Library/Application Support/Comilla/Models/custom-en-v1`. It leaves the original file alone. Switching to the default keeps the custom copy for later. To remove the copy, select the default, quit Comilla and move only `custom-en-v1` to the Trash. Spanish beta uses its own files.
 

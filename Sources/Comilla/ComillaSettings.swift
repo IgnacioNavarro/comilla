@@ -68,7 +68,7 @@ struct ComillaSettings: View {
                 }
                 .labelsHidden().pickerStyle(.radioGroup).disabled(importing != nil)
             }
-            Text("Use a trusted Auto-AVSR Base .safetensors file with the default English vocabulary. Comilla keeps a local copy.")
+            Text("Use a trusted .safetensors file: FLARE packed for Comilla, or Auto-AVSR Base with the default English vocabulary. Comilla keeps a local copy.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error {
                 Text(error).font(.callout).fixedSize(horizontal: false, vertical: true)

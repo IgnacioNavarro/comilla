@@ -126,7 +126,8 @@ int main(int argc, char** argv) {
         if (argc != 2 && list != "--phrases" && list != "--vocabulary") return 2;
         // Each clip length leaves new buffers in the MLX cache. Without a limit it grows to several GB.
         mlx::core::set_cache_limit(size_t(512) << 20);
-        lip::Model model(argv[1]);
+        auto network = lip::Model::open(argv[1]);
+        auto& model = *network;
         lip::Phrases phrases;
         if (argc == 3) {
             // Read token IDs through the same pipe. Keep private phrases out of argv.
