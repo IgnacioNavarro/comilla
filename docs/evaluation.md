@@ -58,13 +58,15 @@ This check compares the standard English model with the [FLARE file that we trai
 | Talks to a camera, 515 clips of 47 people | 32.6% | 27.4% | −5.2 (−7.0 to −3.4) | 33, 59 |
 | Talks to a camera, 181 clips of 14 other people | 37.7% | 31.5% | −6.2 (−9.7 to −2.9) | 13, 18 |
 | Interviews and lectures, 240 clips of 17 people | 39.3% | 31.7% | −7.6 (−11.8 to −3.9) | 34, 36 |
-| Studio sentences, spoken aloud, 60 clips of 5 people | 46.3% | 21.9% | −24.4 (−37.0 to −13.1) | 11, 23 |
-| Studio sentences, silent, 45 clips of 5 people | 90.2% | 52.7% | −37.4 (−47.3 to −27.5) | 0, 2 |
+| Studio sentences, spoken aloud, 60 clips of 5 people | 43.0% | 22.6% | −20.4 (−31.3 to −10.5) | 11, 25 |
+| Studio sentences, silent, 45 clips of 5 people | 85.0% | 54.9% | −30.1 (−39.2 to −20.5) | 1, 2 |
 | 150 LRS3 clips | 26.6% | 24.1% | −2.6 (−6.5 to +1.2) | 49, 61 |
 
 The numbers are word error rates. We used the same clips to choose between versions of the model, so expect somewhat worse results for new people. Speech recognizers wrote the reference text of the conversations, talks, interviews and lectures. They also make mistakes. The LRS3 difference is within chance.
 
-**Silent speech stays difficult.** FLARE still gets about half of the silent words wrong. Use [saved phrases](guide.md#saved-phrases) for silent sentences.
+The studio camera is so close that the picture does not show the whole face. Our first studio clips had the mouth 8 to 12 pixels too high. The studio rows use corrected clips. With the first clips, the standard model got 46.3% and 90.2%, and FLARE got 21.9% and 52.7%. The saved phrase checks below still use the first clips.
+
+**Silent speech stays difficult.** FLARE still gets more than half of the silent words wrong. Use [saved phrases](guide.md#saved-phrases) for silent sentences.
 
 | Other checks | Standard model | FLARE |
 | --- | ---: | ---: |
