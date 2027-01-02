@@ -120,8 +120,12 @@ private func correlation(_ a: Data, _ b: Data) -> Double {
         lesson.begin()
         for (buffer, time) in frames {
             let small = try #require(reader.frame(buffer, time: time)), large = try #require(learner.frame(buffer, time: time))
-            let center = (4..<92).flatMap { row in large.pixels[(row * 96 + 4)..<(row * 96 + 92)] }
-            #expect(Data(center) == small.pixels)
+            var center = Data()
+            for row in 4..<92 {
+                let start = row * 96 + 4
+                center.append(large.pixels[start..<(start + 88)])
+            }
+            #expect(center == small.pixels)
             #expect(large.image?.width == 96)
             lesson.receive(large)
         }
