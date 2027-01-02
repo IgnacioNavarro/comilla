@@ -151,6 +151,8 @@ private final class FakeElement: TextElement {
     var selectedTextDelay = 0
     /// When false, a write changes the value but leaves the caret where it was.
     var movesCaret = true
+    var isWebEditor = false
+    var addsParagraphBreak = false
     var concealsValue = false
     private var pending: String?
     var writes: [String] = []
@@ -184,7 +186,7 @@ private final class FakeElement: TextElement {
 
     func apply(_ text: String) {
         let edit = TextTarget.replacing(selection!, in: attributes[kAXValueAttribute] ?? "", with: text)!
-        attributes[kAXValueAttribute] = edit.value
+        attributes[kAXValueAttribute] = edit.value + (addsParagraphBreak ? "\n" : "")
         if movesCaret { selection = CFRange(location: edit.caret, length: 0) }
     }
 
@@ -466,6 +468,40 @@ struct TextTargetTests {
         #expect(await target.insert("two"))
         #expect(field.attributes[kAXValueAttribute] == "one two")
         #expect(other.writes.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func webEditorPublishesCaretBetweenChunks(paragraphBreak: Bool) async {
+        let field = FakeElement()
+        field.isWebEditor = true
+        let target = makeTarget(field)
+        #expect(await target.insert("One"))
+        field.movesCaret = false
+        field.addsParagraphBreak = paragraphBreak
+        #expect(await target.insert("two"))
+        field.selection = CFRange(location: 7, length: 0)
+        field.movesCaret = true
+        field.addsParagraphBreak = false
+        #expect(await target.insert("three"))
+        #expect(field.attributes[kAXValueAttribute] == "One two three" + (paragraphBreak ? "\n" : ""))
+        #expect(field.writes.count == 3)
+    }
+
+    @Test(arguments: ["edit", "focus", "caret", "secure"])
+    func delayedCaretStillRequiresOriginalEditorState(change: String) async {
+        let field = FakeElement()
+        field.isWebEditor = true
+        field.movesCaret = false
+        var focus = field
+        var secure = false
+        let target = makeTarget(field, focus: { focus }, secureInput: { secure })
+        #expect(await target.insert("One"))
+        field.selection = CFRange(location: change == "caret" ? 1 : 3, length: 0)
+        if change == "edit" { field.attributes[kAXValueAttribute] = "Two" }
+        if change == "focus" { focus = FakeElement() }
+        if change == "secure" { secure = true }
+        #expect(!(await target.insert("two")))
+        #expect(field.writes.count == 1)
     }
 
     @Test func stopsAfterWriteThatAppliesTooLate() async {

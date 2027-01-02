@@ -154,6 +154,7 @@ private nonisolated let hotKeyEventHandler: EventHandlerUPP = { _, event, userDa
 protocol TextElement: AnyObject {
     var processID: pid_t? { get }
     var isTerminalInput: Bool { get }
+    var isWebEditor: Bool { get }
     func string(_ attribute: String) -> String?
     func range(_ attribute: String) -> CFRange?
     func isSettable(_ attribute: String) -> Bool
@@ -188,6 +189,7 @@ final class TextTarget {
     private var lastTypedCharacter: Character?
     /// Pause further writes until the editor confirms the previous one.
     private var isStopped = false
+    private var awaitingCaretValue: String?
 
     init(
         element: any TextElement,
@@ -232,6 +234,11 @@ final class TextTarget {
     /// selected text, if any. At a caret it adds the spaces that separate words.
     /// Returns true only when the insertion happened.
     func insert(_ transcript: String) async -> Bool {
+        if let awaitingCaretValue {
+            self.awaitingCaretValue = nil
+            guard stillFocused(), element.string(kAXValueAttribute) == awaitingCaretValue else { return false }
+            isStopped = false
+        }
         guard !isStopped, !transcript.isEmpty,
               transcript.rangeOfCharacter(from: .controlCharacters) == nil, stillFocused()
         else { return false }
@@ -319,9 +326,19 @@ final class TextTarget {
                 return true
             }
         }
-        // The write is not where this target expects it. Stop further writes.
         guard let before else { return true }
-        return element.string(kAXValueAttribute).map { $0 != before } ?? false
+        guard let value = element.string(kAXValueAttribute), value != before else { return false }
+        // Web editors can expose the new value before the caret. Never replay
+        // the write. Allow the next chunk only if the expected caret catches up.
+        if element.isWebEditor, let selection,
+           let edit = Self.replacing(CFRange(location: selection.location, length: selection.length),
+                                     in: before, with: text),
+           value == edit.value || value == edit.value + "\n" {
+            awaitingCaretValue = value
+            expectedSelection = NSRange(location: edit.caret, length: 0)
+            lastTypedCharacter = text.last
+        }
+        return true
     }
 
     /// Adds a space before `chunk` after a word or punctuation, and a space after
@@ -464,7 +481,7 @@ final class AXTextElement: TextElement {
         return AXUIElementSetAttributeValue(element, attribute as CFString, string as CFString) == .success
     }
 
-    private var isWebEditor: Bool {
+    var isWebEditor: Bool {
         var attributes: CFArray?
         guard AXUIElementCopyAttributeNames(element, &attributes) == .success,
               let names = attributes as? [String] else { return false }
