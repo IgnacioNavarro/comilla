@@ -100,6 +100,22 @@ Comilla favors these terms when your lips fit them. It types your spelling and c
 
 Each language has its own list of up to 50 terms. The list has no effect while **Match only these phrases** is on.
 
+## Your face
+
+Comilla can learn how you move your lips. This is optional and experimental. In our tests, most people got fewer wrong words. Some got slightly more. See the [test results](evaluation.md#your-face).
+
+1. Click **Your face**. Click **Start**.
+2. Face the camera in good light. Read the sentence on the screen. Read it the way you will dictate: aloud, in a whisper or without voice.
+3. Close your lips and wait a moment. The next sentence comes by itself. Read 46 sentences. This takes about five minutes.
+4. If you read a sentence wrong, click **Go back**. Click **Skip** for one that is hard for you. Click **Pause** to rest. The camera turns off during a pause.
+5. Wait while your Mac learns. This takes about two minutes on an M5 Pro Mac and longer on other Macs. It needs about 3 GB of free memory. You can use other apps.
+
+Comilla uses the last six sentences only to check the result. It keeps what it learned if it makes no more mistakes there than before. Then English dictation, saved phrases and vocabulary use it.
+
+The video stays in memory and Comilla never saves it. Your Mac keeps only the learned part of the model, a 33 MB file. This file belongs to your face. Do not share it. To delete it, click **Your face**, then **Delete…**.
+
+Learning works with the default English model only. A custom model ignores your face. If another person uses the same Mac account, delete your face or teach Comilla theirs.
+
 ## Update or remove Comilla
 
 Keep any unsent text. Click the smiling quotes in the menu bar. Choose **Quit Comilla**. Closing the window leaves the app in the menu bar.
@@ -107,4 +123,4 @@ Keep any unsent text. Click the smiling quotes in the menu bar. Choose **Quit Co
 - **Disk image update** — Open the new DMG. Drag the app into the same Applications folder. Eject the image. Launch the installed copy. Recheck permissions.
 - **Source update** — Run `Scripts/install.sh` from the new source folder. The installer checks the previous app and reuses matching model files. It prints a backup path inside `.build`. Move that backup to a safe place before you remove the build folder. Reopen Comilla and check both permissions.
 - **Restore a source build** — Quit Comilla. Move the new app out of `~/Applications`. Move the backup there and remove the final `.backup` from its name. Recheck permissions.
-- **Remove** — Clear saved phrases and vocabulary for each language first if you want to delete them. Quit Comilla. Turn off its permissions. Move the app to the Trash. Move `~/Library/Application Support/Comilla/Models` to the Trash to remove downloaded models and imported copies. A source folder can still contain models, build files and backups. Removing the app leaves its local preferences in place.
+- **Remove** — Clear saved phrases and vocabulary for each language first if you want to delete them. Quit Comilla. Turn off its permissions. Move the app to the Trash. Move `~/Library/Application Support/Comilla/Models` to the Trash to remove downloaded models, imported copies and your learned face. A source folder can still contain models, build files and backups. Removing the app leaves its local preferences in place.

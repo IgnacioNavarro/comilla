@@ -91,6 +91,25 @@ This check used 150 muted LRS3 clips and a list of 50 less common words from the
 
 A list of 25 technical terms that nobody said added none of them to the 150 clear clips. We have no clips of people who say technical terms.
 
+## Your face
+
+This check used the standard English model of 0.4.0. For each person, the model learned from about 40 sentences and then read other sentences of the same person. We chose the method on 35 of the conversation speakers. The other people are new.
+
+| Clips | Before | After | Change (95% range) | People with fewer and more errors |
+| --- | ---: | ---: | ---: | ---: |
+| Studio sentences, silent, 24 people | 82.9% | 67.6% | −15.2 (−19.9 to −10.8) | 23, 1 |
+| Studio sentences, spoken aloud, 24 people | 54.5% | 33.6% | −20.9 (−24.9 to −17.3) | 24, 0 |
+| Conversations, 29 new people, on another recording | 32.7% | 30.9% | −1.8 (−3.7 to −0.1) | 16, 12 |
+| Conversations, 35 people that we also used to choose the method | 30.5% | 27.0% | −3.5 (−5.7 to −1.7) | 28, 7 |
+| One studio speaker, silent, on other days | 55.1% | 37.8% | −17.3 (−22.6 to −13.0) | |
+| The same speaker, learning from silent sentences only | 54.6% | 33.8% | −20.8 (−23.3 to −18.5) | |
+
+The numbers are word error rates. The app’s own engine learned in the first two rows and the last row. A research version of the same method gave the other rows. On the 24 studio speakers, both versions are level. The studio speakers read from a screen, as in Comilla. They learned and tested in one session, so expect a smaller gain on another day. In the conversations, the largest loss of one person was 3.4 points.
+
+Learning takes about 100 seconds and 3 GB of memory on an M5 Pro Mac. For one speaker, saved phrases and vocabulary worked at least as well with the learned face.
+
+**Silent speech stays difficult.** Two of three silent words of the 24 studio speakers were still wrong after learning. We have not tested this with a Mac camera, with deaf people or with people who have no voice.
+
 ## Evaluation material
 
 The build contains no test footage. The test script uses a [TorchAudio face clip](https://download.pytorch.org/torchaudio/doc-assets/avsr/original.gif), the [MultiVSR English example](https://github.com/Sindhu-Hegde/multivsr) and [Wikitongues, Azariah speaking Spanish](https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Azariah_speaking_Spanish.webm). The Spanish test excerpt runs from 6.689 to 11.769 seconds. The script resizes it and samples it at 25 fps.

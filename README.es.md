@@ -47,6 +47,10 @@ En **Saved phrases**, escribe una frase completa por línea. Comilla suele desca
 
 Puedes guardar hasta 50 frases de 160 caracteres por idioma. Desactiva **Match only these phrases** para volver al dictado libre.
 
+## Tu cara
+
+Abre **Your face** y pulsa **Start**. Lee en inglés las 46 frases que aparecen en la pantalla, en voz alta o sin voz. Comilla aprende cómo mueves los labios, en tu Mac. Tardas unos cinco minutos y el Mac necesita unos minutos más. En nuestras pruebas, la mayoría de las personas tuvo menos palabras mal. Comilla no guarda el vídeo. Para borrar lo aprendido, abre **Your face** y pulsa **Delete…**.
+
 ## Si algo falla
 
 - **Accesibilidad ya está activada.** Tras una actualización, el permiso puede corresponder a la copia anterior. En Accesibilidad, selecciona solo la entrada antigua de Comilla o Silent Prompt. Pulsa **−**. Pulsa **+**. Elige `/Applications/Comilla.app` si la instalaste desde el DMG o `~/Applications/Comilla.app` si la compilaste. Activa el interruptor. Vuelve a Comilla.
