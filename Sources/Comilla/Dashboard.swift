@@ -32,13 +32,14 @@ struct Dashboard: View {
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 7)
-        .frame(width: 402, height: 537)
+        .frame(width: 402, height: 581)
         .background(scheme == .dark ? Color(white: 0.145) : Color(red: 0.982, green: 0.978, blue: 0.97))
         .tint(.coral)
         .sheet(item: $state.sheet) { sheet in
             switch sheet {
             case .phrases: PhraseEditor(state: state, list: state.phrases)
             case .vocabulary: PhraseEditor(state: state, list: state.vocabulary)
+            case .face: FaceGuide(state: state)
             case .settings: ComillaSettings(state: state)
             }
         }
@@ -96,6 +97,10 @@ struct Dashboard: View {
             listRow("character.book.closed", "Vocabulary", state.vocabulary,
                     active: state.vocabulary.enabled && !state.phrases.enabled)
             Divider().padding(.leading, 30)
+            row("face.smiling", "Your face", value: state.language != .english ? "English only"
+                : state.hasFace && !state.usesCustomModel ? "Learned" : "Off", opens: .face)
+                .help("Teach Comilla how you move your lips").disabled(state.language != .english)
+            Divider().padding(.leading, 30)
             HStack(spacing: 16) {
                 setting("keyboard", "Shortcuts")
                 Spacer()
@@ -119,11 +124,17 @@ struct Dashboard: View {
     }
 
     private func listRow(_ symbol: String, _ title: String, _ list: Phrases, active: Bool) -> some View {
-        Button { state.show(list.kind == .phrases ? .phrases : .vocabulary) } label: {
+        row(symbol, title, value: active ? "\(list.lines.count) active" : "Off",
+            opens: list.kind == .phrases ? .phrases : .vocabulary)
+            .help("Edit \(title.lowercased()) for \(state.language.title)")
+    }
+
+    private func row(_ symbol: String, _ title: String, value: String, opens sheet: Dictation.Sheet) -> some View {
+        Button { state.show(sheet) } label: {
             HStack(spacing: 8) {
                 setting(symbol, title)
                 Spacer()
-                Text(active ? "\(list.lines.count) active" : "Off")
+                Text(value)
                     .foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
@@ -132,7 +143,6 @@ struct Dashboard: View {
             .frame(height: 43).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Edit \(title.lowercased()) for \(state.language.title)")
     }
 
     private func setting(_ symbol: String, _ title: String) -> some View {
@@ -191,6 +201,7 @@ struct ComillaOptions: View {
             if ready {
                 Button("Saved phrases…") { state.show(.phrases) }.disabled(!state.canConfigure)
                 Button("Vocabulary…") { state.show(.vocabulary) }.disabled(!state.canConfigure)
+                Button("Your face…") { state.show(.face) }.disabled(!state.canConfigure || state.language != .english)
             }
             Divider()
         }
@@ -269,6 +280,18 @@ struct ComillaBackdrop: View {
     }
 }
 
+struct MouthPreview: View {
+    let frame: CGImage
+
+    var body: some View {
+        Image(decorative: frame, scale: 1)
+            .resizable().interpolation(.medium).scaledToFill().scaleEffect(x: -1)
+            .frame(width: 142, height: 84)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.18)) }
+    }
+}
+
 private struct Viewfinder: View {
     let state: Dictation
     @Environment(\.colorScheme) private var scheme
@@ -285,11 +308,7 @@ private struct Viewfinder: View {
                 VStack(spacing: 0) {
                     Spacer().frame(height: 37)
                     if let frame = state.preview {
-                        Image(decorative: frame, scale: 1)
-                            .resizable().interpolation(.medium).scaledToFill().scaleEffect(x: -1)
-                            .frame(width: 142, height: 84)
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.18)) }
+                        MouthPreview(frame: frame)
                     } else {
                         ComillaMark().frame(width: 84, height: 84)
                             .foregroundStyle(light ? Color.vermilion : .lemon)

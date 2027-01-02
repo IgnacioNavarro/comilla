@@ -40,13 +40,14 @@ nonisolated struct Recording {
         let final: Bool
 
         var pixels: Data {
-            var bytes = Data(capacity: frames.count * MouthFrame.side * MouthFrame.side)
+            var bytes = Data(capacity: frames.reduce(0) { $0 + $1.pixels.count })
             for frame in frames { bytes.append(frame.pixels) }
             return bytes
         }
     }
 
-    private let matchingPhrases: Bool
+    private let wholeSentences: Bool
+    private let side: Int
     private var ready = [Window]()
     private var frames = [MouthFrame]()
     private var previous: MouthFrame?
@@ -54,13 +55,15 @@ nonisolated struct Recording {
     private var lastMotion = 0
     private var lastRead = 0
 
-    init(matchingPhrases: Bool = false) {
-        self.matchingPhrases = matchingPhrases
+    /// Whole sentences wait for a longer pause. They have no partial reads.
+    init(wholeSentences: Bool = false, side: Int = MouthFrame.side) {
+        self.wholeSentences = wholeSentences
+        self.side = side
     }
 
     mutating func append(_ frame: MouthFrame) {
         guard frame.time.isFinite, frame.openness.isFinite,
-              frame.pixels.count == MouthFrame.side * MouthFrame.side else { return }
+              frame.pixels.count == side * side else { return }
         defer { previous = frame }
         guard let previous, frame.time > previous.time, frame.time - previous.time < 0.32 else {
             endUtterance()
@@ -85,11 +88,11 @@ nonisolated struct Recording {
         }
         if lastMotion == 0 {
             if frames.count >= 10 { frames.removeFirst() }
-        } else if matchingPhrases && lastMotion > 250 {
+        } else if wholeSentences && lastMotion > 250 {
             finish()
-        } else if frames.count - lastMotion >= (matchingPhrases ? 24 : 15) {
+        } else if frames.count - lastMotion >= (wholeSentences ? 24 : 15) {
             finish()
-        } else if !matchingPhrases, frames.count >= 230 {
+        } else if !wholeSentences, frames.count >= 230 {
             // Split continuous speech near closed lips, after the last partial
             // read. Reserve at least one second for the next window.
             let cut = (190...205).min { frames[$0].openness < frames[$1].openness } ?? 190
@@ -115,12 +118,13 @@ nonisolated struct Recording {
     }
 
     var hasFinal: Bool { !ready.isEmpty }
+    var isMoving: Bool { lastMotion > 0 }
 
     var hasUpdate: Bool {
         if hasFinal { return true }
         // Keep the 400 ms cadence even if one read runs late. Require fresh
         // motion before spending another pass on nearly identical frames.
-        return !matchingPhrases && (20...190).contains(frames.count)
+        return !wholeSentences && (20...190).contains(frames.count)
             && frames.count / 10 > lastRead / 10 && lastMotion > lastRead + 3
     }
 

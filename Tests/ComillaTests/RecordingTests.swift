@@ -115,7 +115,7 @@ struct RecordingTests {
     }
 
     @Test func phraseMatchingNeverUsesAnUnfinishedPhrase() {
-        var recording = Recording(matchingPhrases: true)
+        var recording = Recording(wholeSentences: true)
         for i in 0..<60 { recording.append(sample(i)) }
         #expect(!recording.hasUpdate)
         for i in 60..<100 { recording.append(sample(i, still: true)) }

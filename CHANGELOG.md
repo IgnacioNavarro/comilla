@@ -5,6 +5,7 @@
 - Add names and technical terms in **Vocabulary**. Comilla favors them during free dictation and keeps your spelling. See the [guide](docs/guide.md#vocabulary) and the [test results](docs/evaluation.md#vocabulary).
 - Match **Saved phrases** much more reliably. In a test with full silent sentences from ten speakers, correct matches rose from 58% to 97%. Wrong matches fell from 10% to under 1%. Comilla still skips many short phrases. See the [test results and limits](docs/evaluation.md#saved-phrases).
 - Run FLARE, a newer lip reader, as a [custom English model](docs/models.md#flare). In our tests, the version that we trained makes fewer word errors than the standard model in every group. We have not published that file. See the [test results and limits](docs/evaluation.md#flare).
+- Teach Comilla **Your face**. Read 46 short sentences from the screen, aloud or without voice. The default English model then learns how you move your lips, on your Mac. In our tests, most people got fewer wrong words. See the [guide](docs/guide.md#your-face) and the [test results and limits](docs/evaluation.md#your-face).
 - Use less memory during long sessions.
 - See when Comilla skips a phrase, so you can mouth it again. The setup guide now starts with saved phrases.
 

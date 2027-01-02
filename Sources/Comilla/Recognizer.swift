@@ -18,7 +18,7 @@ final class Recognizer {
         self.phrases = phrases?.enabled == true ? phrases : nil
         self.vocabulary = vocabulary?.enabled == true ? vocabulary : nil
         self.contents = contents
-        recording = Recording(matchingPhrases: self.phrases != nil)
+        recording = Recording(wholeSentences: self.phrases != nil)
     }
 
     /// The first launch of a newly installed helper can take several seconds.
@@ -165,7 +165,8 @@ private nonisolated struct Session: Sendable {
 
     @concurrent
     static func open(contents: URL, language: Language, list: Phrases?) async throws -> Session {
-        let model = ModelFiles(contents: contents).model(for: language)
+        let files = ModelFiles(contents: contents)
+        let model = files.model(for: language)
         let process = Process()
         let input = Pipe(), output = Pipe()
         process.executableURL = contents.appending(path: "MacOS/lipread")
@@ -174,7 +175,8 @@ private nonisolated struct Session: Sendable {
             guard list.language == language else { throw Recognizer.Failure.noMatch }
             header = try list.header(vocabulary: model.appendingPathExtension("txt"))
         }
-        process.arguments = [model.path] + (list.map { ["--\($0.kind.rawValue)"] } ?? [])
+        let face = language == .english && files.hasFace ? ["--face", files.face.path] : []
+        process.arguments = [model.path] + face + (list.map { ["--\($0.kind.rawValue)"] } ?? [])
         process.standardInput = input
         process.standardOutput = output
         let writer = input.fileHandleForWriting

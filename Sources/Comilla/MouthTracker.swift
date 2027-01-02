@@ -6,19 +6,31 @@ import Vision
 nonisolated struct MouthFrame: Sendable {
     /// Presentation time of the source frame, in seconds.
     let time: Double
-    /// 88x88 row-major grayscale bytes (full range). The mouth is centered, upright and unmirrored.
+    /// Square row-major grayscale bytes (full range). The mouth is centered, upright and unmirrored.
     let pixels: Data
     /// Inner lip gap divided by mouth width. Use it to gate movement, not as a model input.
     let openness: Double
 
     static let side = 88
+    /// Learning a face needs a small border, so that it can shift the picture.
+    static let learningSide = 96
+
+    var image: CGImage? {
+        let side = Int(Double(pixels.count).squareRoot())
+        guard let source = CGDataProvider(data: pixels as CFData) else { return nil }
+        return CGImage(
+            width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8,
+            bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
+            bitmapInfo: [], provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+        )
+    }
 }
 
 /// Finds the face in a frame with Apple Vision and cuts a normalized mouth crop.
 ///
 /// The crop follows the auto_avsr preprocessing (`video_process.py`): a similarity transform maps
 /// the eyes and the mouth onto the 20-words mean face (eyes 54.3 px apart, mouth 63.9 px below
-/// their midpoint), then an 88x88 patch is cut around the mouth. Rotation and scale come from
+/// their midpoint), then a square patch is cut around the mouth. Rotation and scale come from
 /// landmarks averaged over a short trailing window, so talking and landmark noise do not shake the
 /// crop. Translation follows the current frame, as in the reference.
 ///
@@ -35,10 +47,12 @@ nonisolated final class MouthTracker {
     /// A longer gap between frames starts a new track.
     private static let maxGap = 0.5
 
+    private let side: Int
     private let request: VNDetectFaceLandmarksRequest
     private var history: [(time: Double, points: [SIMD2<Double>])] = []
 
-    init() {
+    init(side: Int = MouthFrame.side) {
+        self.side = side
         request = VNDetectFaceLandmarksRequest()
         request.revision = VNDetectFaceLandmarksRequestRevision3
     }
@@ -68,7 +82,7 @@ nonisolated final class MouthTracker {
 
         let transform = Similarity(from: smoothed, to: Self.reference)
         let center = transform.apply(smoothed[2])
-        guard let pixels = Self.crop(pixelBuffer, center: center, transform: transform) else { return nil }
+        guard let pixels = crop(pixelBuffer, center: center, transform: transform) else { return nil }
 
         let inner = face.innerLips.map { transform.apply($0) }
         let outer = face.outerLips.map { transform.apply($0) }
@@ -120,13 +134,12 @@ nonisolated final class MouthTracker {
 
     // MARK: - Crop
 
-    /// Samples the 88x88 patch around `center` (reference coordinates) with bilinear filtering.
+    /// Samples the patch around `center` (reference coordinates) with bilinear filtering.
     /// Pixels outside the frame are black, as with cv2.BORDER_CONSTANT.
-    private static func crop(_ pixelBuffer: CVPixelBuffer, center: SIMD2<Double>, transform: Similarity) -> Data? {
+    private func crop(_ pixelBuffer: CVPixelBuffer, center: SIMD2<Double>, transform: Similarity) -> Data? {
         guard let luma = Luma(pixelBuffer) else { return nil }
         defer { luma.unlock() }
 
-        let side = MouthFrame.side
         let origin = center - Double(side) / 2
         var data = Data(count: side * side)
         data.withUnsafeMutableBytes { raw in
