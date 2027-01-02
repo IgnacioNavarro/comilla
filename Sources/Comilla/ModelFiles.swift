@@ -32,10 +32,18 @@ nonisolated struct ModelFiles {
         return try? String(contentsOf: custom.appending(path: "name.txt"), encoding: .utf8)
     }
 
+    func usesCustom(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: Self.customPreference) && customName != nil
+    }
+
     func model(for language: Language, defaults: UserDefaults = .standard) -> URL {
-        let selected = language == .english && defaults.bool(forKey: Self.customPreference) && customName != nil
+        let selected = language == .english && usesCustom(defaults: defaults)
         return (selected ? custom : folder).appending(path: language.rawValue)
     }
+
+    /// What Comilla learned about the user's face. The helper ignores it with any model but the default one.
+    var face: URL { models.appending(path: "face-en-v1.safetensors") }
+    var hasFace: Bool { FileManager.default.fileExists(atPath: face.path) }
 
     struct Asset: Decodable {
         let url: URL
@@ -61,13 +69,14 @@ nonisolated struct ModelFiles {
     }
 
     enum Failure: LocalizedError {
-        case checksum, unavailable, conversion, incompatible
+        case checksum, unavailable, conversion, incompatible, learning
 
         var errorDescription: String? {
             switch self {
             case .checksum: "The download failed its integrity check. Comilla discarded the files."
             case .unavailable: "The model host is unavailable. Check your connection and try again."
             case .conversion: "Comilla could not prepare English. Check that you have 3 GB free and try again."
+            case .learning: "Comilla could not learn your face. Close other large apps and try again."
             case .incompatible: "Choose a FLARE file packed for Comilla, or an English Auto-AVSR Base file with the default vocabulary. Your model has not changed."
             }
         }
@@ -131,6 +140,69 @@ nonisolated struct ModelFiles {
         try Task.checkCancellation()
         try FileManager.default.copyItem(at: source, to: scratch.appending(path: "source.safetensors"))
         try await prepare(scratch, customName: source.lastPathComponent)
+    }
+
+    struct Reading: Sendable {
+        let text: String
+        /// Mouth crops with the learning border, one after the other. They exist only in memory.
+        let pixels: Data
+        var frames: Int { pixels.count / (MouthFrame.learningSide * MouthFrame.learningSide) }
+    }
+
+    /// Teach the default English model the user's face. The last readings only check the result.
+    /// Keep the new face only if it makes no more mistakes there than the current one.
+    @concurrent
+    func learnFace(from readings: [Reading],
+                   progress: @MainActor @Sendable (Double) -> Void = { _ in }) async throws -> (before: Int, after: Int) {
+        let files = FileManager.default
+        let scratch = try stagingFolder()
+        defer { try? files.removeItem(at: scratch) }
+        let model = folder.appending(path: Language.english.rawValue)
+        let learned = scratch.appending(path: "face.safetensors")
+        let helper = Process()
+        let input = Pipe(), output = Pipe()
+        helper.executableURL = contents.appending(path: "MacOS/lipread")
+        helper.arguments = [model.path] + (hasFace ? ["--face", face.path] : []) + ["--learn", learned.path]
+        helper.standardInput = input
+        helper.standardOutput = output
+        let writer = input.fileHandleForWriting
+        _ = fcntl(writer.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try Task.checkCancellation()
+        try helper.run()
+        defer { if helper.isRunning { helper.terminate() } }
+        let wrong = try await withTaskCancellationHandler {
+            for reading in readings {
+                let tokens = try Phrases(.english, text: reading.text, enabled: true)
+                    .header(vocabulary: model.appendingPathExtension("txt"))
+                try writer.write(contentsOf: tokens.dropLast()) // One line, without the end of the list.
+                var count = UInt32(reading.frames).littleEndian
+                try writer.write(contentsOf: withUnsafeBytes(of: &count) { Data($0) })
+                try writer.write(contentsOf: reading.pixels)
+            }
+            try writer.write(contentsOf: Data("\n".utf8))
+            try writer.close()
+            var wrong = [Int]()
+            for try await line in output.fileHandleForReading.bytes.lines {
+                let words = line.split(separator: " ")
+                guard words.count == 2, let last = Int(words[1]) else { throw Failure.learning }
+                if let step = Int(words[0]) { await progress(Double(step) / Double(last)) } else { wrong.append(last) }
+            }
+            return wrong
+        } onCancel: {
+            if helper.isRunning { helper.terminate() }
+        }
+        helper.waitUntilExit()
+        try Task.checkCancellation()
+        guard helper.terminationStatus == 0, wrong.count == 2 else { throw Failure.learning }
+        if wrong[1] <= wrong[0] {
+            if hasFace { _ = try files.replaceItemAt(face, withItemAt: learned) }
+            else { try files.moveItem(at: learned, to: face) }
+        }
+        return (wrong[0], wrong[1])
+    }
+
+    func forgetFace() throws {
+        if hasFace { try FileManager.default.removeItem(at: face) }
     }
 
     private func stagingFolder() throws -> URL {

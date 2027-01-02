@@ -17,8 +17,9 @@ final class Camera {
     private var pipeline: CapturePipeline?
     /// Changes on every start and stop, so frames from an old session never reach the caller.
     private var generation = 0
+    private let side: Int
 
-    init() {}
+    init(side: Int = MouthFrame.side) { self.side = side }
 
     /// Starts capture. Emits nil when no usable face is visible, else one frame per camera frame.
     /// Calling `start` again replaces the running session. Throws `CancellationError` if `stop`
@@ -27,7 +28,7 @@ final class Camera {
         await stop()
         generation &+= 1
         let current = generation
-        let pipeline = CapturePipeline { [weak self] frame in
+        let pipeline = CapturePipeline(side: side) { [weak self] frame in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.generation == current else { return }
@@ -67,10 +68,11 @@ private nonisolated final class CapturePipeline: NSObject, AVCaptureVideoDataOut
     private let sessionQueue = DispatchQueue(label: "Comilla.Camera.session")
     private let frameQueue = DispatchQueue(label: "Comilla.Camera.frames", qos: .userInitiated)
     /// Used only on `frameQueue`.
-    private let tracker = MouthTracker()
+    private let tracker: MouthTracker
     private let deliver: @Sendable (MouthFrame?) -> Void
 
-    init(deliver: @escaping @Sendable (MouthFrame?) -> Void) {
+    init(side: Int, deliver: @escaping @Sendable (MouthFrame?) -> Void) {
+        tracker = MouthTracker(side: side)
         self.deliver = deliver
     }
 

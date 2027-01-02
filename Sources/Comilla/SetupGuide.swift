@@ -192,7 +192,14 @@ struct SetupGuide: View {
                 NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
             }
         case .practice:
-            Label("Check the words before you send them.", systemImage: "text.magnifyingglass")
+            VStack(spacing: 10) {
+                Label("Check the words before you send them.", systemImage: "text.magnifyingglass")
+                // Optional. Most people get fewer wrong words, but it takes five minutes.
+                if !offersPhrases && state.language == .english && !state.hasFace && !state.usesCustomModel {
+                    Button("Teach Comilla your face") { state.sheet = .face }
+                        .buttonStyle(.plain).underline()
+                }
+            }
         default: EmptyView()
         }
     }

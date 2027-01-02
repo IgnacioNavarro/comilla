@@ -112,6 +112,27 @@ private func correlation(_ a: Data, _ b: Data) -> Double {
         #expect(correlation(reference.pixels, flipped.pixels) < 0.7)
     }
 
+    /// Learning and dictation must see the same picture. Learning only adds a border of four pixels.
+    @MainActor @Test(.enabled(if: hasFixture)) func aLessonReadsTheSamePictureWithABorder() async throws {
+        let frames = try await decode(fixture)
+        let reader = MouthTracker(), learner = MouthTracker(side: MouthFrame.learningSide)
+        let lesson = FaceLesson()
+        lesson.begin()
+        for (buffer, time) in frames {
+            let small = try #require(reader.frame(buffer, time: time)), large = try #require(learner.frame(buffer, time: time))
+            let center = (4..<92).flatMap { row in large.pixels[(row * 96 + 4)..<(row * 96 + 92)] }
+            #expect(Data(center) == small.pixels)
+            #expect(large.image?.width == 96)
+            lesson.receive(large)
+        }
+        let last = try #require(learner.frame(frames[0].buffer, time: 1000))
+        for i in 0..<40 {
+            lesson.receive(MouthFrame(time: frames[frames.count - 1].time + Double(i + 1) / 25, pixels: last.pixels, openness: 0.05))
+        }
+        #expect(lesson.readings.first?.text == FaceLesson.sentences[0])
+        #expect((lesson.readings.first?.frames ?? 0) > 60)
+    }
+
     @Test(.enabled(if: hasFixture)) func lostFaceResetsTrack() async throws {
         let frames = try await decode(fixture)
         let tracker = MouthTracker()

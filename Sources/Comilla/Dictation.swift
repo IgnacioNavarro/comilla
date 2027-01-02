@@ -30,7 +30,7 @@ final class Dictation {
     private(set) var phrases: Phrases
     private(set) var vocabulary: Phrases
     enum Sheet: String, Identifiable {
-        case phrases, vocabulary, settings
+        case phrases, vocabulary, face, settings
         var id: String { rawValue }
     }
     var sheet: Sheet?
@@ -54,6 +54,16 @@ final class Dictation {
     func save(_ list: Phrases) {
         list.save()
         if list.kind == .phrases { phrases = list } else { vocabulary = list }
+    }
+
+    private(set) var hasFace = ModelFiles().hasFace
+    var usesCustomModel: Bool { ModelFiles().usesCustom() }
+
+    func refreshFace() { hasFace = ModelFiles().hasFace }
+
+    func forgetFace() {
+        try? ModelFiles().forgetFace()
+        refreshFace()
     }
 
     private(set) var phase = Phase.idle {
@@ -346,14 +356,9 @@ final class Dictation {
         }
         lastFace = .now
         recognizer?.append(frame)
-        guard frame.time - lastPreview >= 0.08,
-              let source = CGDataProvider(data: frame.pixels as CFData) else { return }
+        guard frame.time - lastPreview >= 0.08, let image = frame.image else { return }
         lastPreview = frame.time
-        preview = CGImage(
-            width: MouthFrame.side, height: MouthFrame.side, bitsPerComponent: 8, bitsPerPixel: 8,
-            bytesPerRow: MouthFrame.side, space: CGColorSpaceCreateDeviceGray(),
-            bitmapInfo: [], provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent
-        )
+        preview = image
     }
 
     private func stop() {
