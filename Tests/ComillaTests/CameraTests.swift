@@ -144,7 +144,8 @@ struct RecognitionTests {
     }
 
     @MainActor private func transcribe(_ language: Language, phrases: Phrases? = nil, vocabulary: Phrases? = nil,
-                                       loseFocus: Bool = false) async throws -> String {
+                                       loseFocus: Bool = false,
+                                       onSkip: @escaping @MainActor () -> Void = {}) async throws -> String {
         let clip = build.appending(path: "fixtures/\(language.rawValue).mp4")
         let audio = try await AVURLAsset(url: clip).loadTracks(withMediaType: .audio)
         #expect(audio.isEmpty)
@@ -156,7 +157,7 @@ struct RecognitionTests {
         let (reads, signal) = AsyncStream<Void>.makeStream()
         let reader = Task {
             defer { signal.finish() }
-            try await recognizer.run(onDraft: { _ in signal.yield() }) { chunk, final in
+            try await recognizer.run(onDraft: { _ in signal.yield() }, onSkip: onSkip) { chunk, final in
                 if !final {
                     partials += 1
                     if loseFocus && !chunks.isEmpty { return false }
@@ -260,11 +261,13 @@ struct RecognitionTests {
         }
     }
 
-    @Test(.enabled(if: installed.contains(.english))) func unrelatedPhrasesGiveNoMatch() async {
+    @MainActor @Test(.enabled(if: installed.contains(.english))) func unrelatedPhrasesAreSkipped() async {
         let unrelated = Phrases(.english, text: "It's time for lunch.\nOpen the window.", enabled: true)
+        var skipped = 0
         await #expect(throws: Recognizer.Failure.noMatch) {
-            _ = try await transcribe(.english, phrases: unrelated)
+            _ = try await transcribe(.english, phrases: unrelated, onSkip: { skipped += 1 })
         }
+        #expect(skipped == 1)
     }
 
     @Test func stillFaceProducesNoText() async throws {

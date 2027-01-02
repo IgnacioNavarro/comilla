@@ -34,7 +34,8 @@ Accessibility lets Comilla read the active field and enter text. Grant this perm
 1. Click **Open Accessibility Settings**. You can also go to **System Settings → Privacy & Security → Accessibility**.
 2. Turn on **Comilla**. If it is missing, click **+** and choose the installed Comilla app.
 3. Return to Comilla. Use **Check access again** if needed.
-4. Click **Done** to type in another app. **Practice in Comilla** keeps the result in the window.
+4. Add saved phrases when setup offers them. You can also choose **Try free dictation**.
+5. Click **Done** to type in another app. **Practice in Comilla** keeps the result in the window.
 
 If you skipped setup, choose **Enable direct typing** in the window or **Enable** in the floating bar. If you already have text, choose **Return to my text** when available.
 
@@ -77,11 +78,19 @@ Click **×** to discard pending words. Text that already reached the field stays
 
 ## Saved phrases
 
-For repeated prompts, click **Saved phrases**. Enter one phrase per line. Use distinct phrases that take less than ten seconds to say. Spell out numbers. Click **Save** with **Match only these phrases** on.
+For repeated prompts, click **Saved phrases**. Enter one phrase per line. Use full sentences that take less than ten seconds to say. Comilla often skips short phrases. Avoid phrases that contain each other. Spell out numbers. Click **Save** with **Match only these phrases** on.
 
-Mouth one saved phrase. Pause for about a second before the next one. Comilla waits for the pause or the stop command to match a complete phrase. It types the saved spelling, capitalization and punctuation. It skips weak or close matches. It can still select the wrong phrase.
+Mouth one saved phrase. Pause for about a second before the next one. Comilla waits for the pause or the stop command to match a complete phrase. It types the saved spelling, capitalization and punctuation. It skips weak or close matches and tells you, so you can mouth the phrase again. It can still select the wrong phrase.
 
 Each language has its own list of up to 50 phrases. Each phrase can have up to 160 characters. Turn off **Match only these phrases** to return to free dictation. Click **Clear** and **Save** to remove a list.
+
+## If you cannot use your voice
+
+Comilla may help if your lips move as they do in speech. Use saved phrases with full sentences. Free dictation gets most silent words wrong.
+
+We have not tested Comilla with deaf people, or with people who have no voice, a weak face or a tracheostomy. Try each phrase several times before you depend on it. Read the text before you send it. Stop if you get tired.
+
+Do not use Comilla for emergencies or as your only way to communicate. Keep another method ready.
 
 ## Vocabulary
 

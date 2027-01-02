@@ -102,6 +102,12 @@ struct ModelFilesTests {
             #expect(files.customName == copy.lastPathComponent)
             #expect(try Data(contentsOf: table) == expected)
         }
+        let flare = build.appending(path: "downloads/flare.safetensors") // From Scripts/flare.py.
+        if FileManager.default.fileExists(atPath: flare.path) {
+            try await files.importEnglish(from: flare)
+            #expect(files.customName == flare.lastPathComponent)
+            #expect(try String(contentsOf: table, encoding: .utf8).split(separator: "\n").count == 999)
+        }
         let models = root.appending(path: "Comilla/Models")
         #expect(try FileManager.default.contentsOfDirectory(atPath: models.path) == ["custom-en-v1"])
     }

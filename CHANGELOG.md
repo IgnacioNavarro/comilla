@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Add names and technical terms in **Vocabulary**. Comilla favors them during free dictation and keeps your spelling. See the [guide](docs/guide.md#vocabulary) and the [test results](docs/evaluation.md#vocabulary).
+- Match **Saved phrases** much more reliably. In a test with full silent sentences from ten speakers, correct matches rose from 58% to 97%. Wrong matches fell from 10% to under 1%. Comilla still skips many short phrases. See the [test results and limits](docs/evaluation.md#saved-phrases).
+- Run FLARE, a newer lip reader, as a [custom English model](docs/models.md#flare). In our tests, the version that we trained makes fewer word errors than the standard model in every group. We have not published that file. See the [test results and limits](docs/evaluation.md#flare).
+- Use less memory during long sessions.
+- See when Comilla skips a phrase, so you can mouth it again. The setup guide now starts with saved phrases.
 
 ## [0.4.0](https://github.com/IgnacioNavarro/comilla/releases/tag/v0.4.0) · Build 6 · 2026-12-21
 

@@ -295,7 +295,7 @@ private struct Viewfinder: View {
                             .foregroundStyle(light ? Color.vermilion : .lemon)
                     }
                     Spacer().frame(height: 14)
-                    if state.phase.active && (!state.transcript.isEmpty || !state.draft.isEmpty) {
+                    if state.phase.active && !state.skippedLast && (!state.transcript.isEmpty || !state.draft.isEmpty) {
                         liveText
                     } else {
                         Text(state.status).font(.system(size: 21, weight: .semibold)).tracking(-0.45)
@@ -376,6 +376,7 @@ private struct Viewfinder: View {
         case .starting: return "Wait for the camera preview."
         case .reading: return "The camera is off."
         case .recording where state.preview == nil: return "Keep one face in view."
+        case .recording where state.skippedLast: return "\(state.skipped) skipped. Mouth that phrase again."
         case .recording where state.phrases.enabled: return "Pause after each saved phrase."
         case .recording: return "Mouth a short sentence at a natural pace."
         default: break
@@ -391,12 +392,17 @@ private func duration(_ seconds: Int) -> String {
     String(format: "%d:%02d", seconds / 60, seconds % 60)
 }
 
-private struct PhraseEditor: View {
+struct PhraseEditor: View {
     let state: Dictation
     let kind: Phrases.Kind
     @State private var draft: String
     @State private var enabled: Bool
     @Environment(\.dismiss) private var dismiss
+
+    static func examples(_ language: Language) -> [String] {
+        language == .english ? ["I’ll be back in a few minutes.", "Please give me a moment to answer."]
+            : ["Vuelvo en unos minutos.", "Dame un momento para responder."]
+    }
 
     init(state: Dictation, list: Phrases) {
         self.state = state
@@ -415,7 +421,7 @@ private struct PhraseEditor: View {
                 Spacer()
                 Text(state.language.title).foregroundStyle(.secondary)
             }
-            Text(phrases ? "Enter one phrase per line. Keep each one under ten seconds. Pause between phrases when you dictate."
+            Text(phrases ? "Enter one full sentence per line. Comilla often skips short phrases. Keep each one under ten seconds. Pause between phrases when you dictate."
                 : "Enter one name or technical term per line. Comilla favors these when you dictate and keeps your spelling.")
                 .fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $draft).font(.body).scrollContentBackground(.hidden)
@@ -424,9 +430,7 @@ private struct PhraseEditor: View {
                 .overlay { RoundedRectangle(cornerRadius: 10).stroke(.quaternary) }
                 .overlay(alignment: .topLeading) {
                     if draft.isEmpty {
-                        Text(!phrases ? "Kubernetes\nPostgres\nGraphQL" :
-                            state.language == .english ? "I’ll be right back.\nCan I call you later?" :
-                            "Vuelvo enseguida.\n¿Te puedo llamar luego?")
+                        Text((phrases ? Self.examples(state.language) : ["Kubernetes", "Postgres", "GraphQL"]).joined(separator: "\n"))
                             .foregroundStyle(.tertiary).padding(.horizontal, 13).padding(.top, 8)
                             .allowsHitTesting(false).accessibilityHidden(true)
                     }
@@ -532,6 +536,7 @@ struct Indicator: View {
         switch state.phase {
         case .waiting: return "Click a field, then start"
         case .inserted: return state.destination ?? state.language.title
+        case .recording where state.skippedLast: return "\(state.skipped) skipped. Try again."
         case .recording where state.destination == nil && !state.previewOnly:
             return state.hasAccess ? "Stop, then choose a field" : "Typing needs Accessibility"
         case .recording where !state.draft.isEmpty: return state.draft

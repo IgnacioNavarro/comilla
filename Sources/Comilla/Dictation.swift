@@ -73,6 +73,9 @@ final class Dictation {
     private(set) var pending = ""
     private(set) var destination: String?
     private(set) var previewOnly = false
+    /// Saved phrases that the matcher was not sure about.
+    private(set) var skipped = 0
+    private(set) var skippedLast = false
     var chooseField: () -> Void = {}
     var changed: () -> Void = {}
     var openWindow: () -> Void = {}
@@ -102,11 +105,13 @@ final class Dictation {
             else if let destination { "Typing in \(destination)" }
             else { "Recording" }
         case .reading: "Finishing…"
-        case .inserted: "Typed \(wordCount)"
-        case .review: "Ready to insert"
+        case .inserted: "Typed \(wordCount)" + skippedNote
+        case .review: "Ready to insert" + skippedNote
         case .problem(let message): message
         }
     }
+
+    private var skippedNote: String { skipped == 0 ? "" : ", \(skipped) skipped" }
 
     func prepareSetup(defaults: UserDefaults = .standard) {
         refreshAccess()
@@ -244,7 +249,7 @@ final class Dictation {
                 try Task.checkCancellation()
                 phase = .recording
                 watchCamera()
-                try await stream.run(onDraft: { self.draft = $0 }, onText: write)
+                try await stream.run(onDraft: { self.draft = $0 }, onSkip: skip, onText: write)
                 try Task.checkCancellation()
                 recognizer = nil
                 target = nil
@@ -265,6 +270,11 @@ final class Dictation {
         }
     }
 
+    private func skip() {
+        skipped += 1
+        skippedLast = true
+    }
+
     private func write(_ chunk: String, final: Bool) async -> Bool {
         var inserted = false
         if let target, AXIsProcessTrusted() { inserted = await target.insert(chunk) }
@@ -278,6 +288,7 @@ final class Dictation {
             pending += (pending.isEmpty ? "" : " ") + chunk
         }
         transcript += (transcript.isEmpty ? "" : " ") + chunk
+        skippedLast = false
         return true
     }
 
@@ -371,6 +382,8 @@ final class Dictation {
         transcript = ""
         draft = ""
         previewOnly = false
+        skipped = 0
+        skippedLast = false
         pending = ""
         destination = nil
         target = nil

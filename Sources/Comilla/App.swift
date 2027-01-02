@@ -145,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         hud.orderFrontRegardless()
         if !state.phase.active && state.phase != .waiting {
             dismissal = Task {
-                do { try await Task.sleep(for: state.phase == .inserted ? .seconds(2) : .seconds(15)) }
+                do { try await Task.sleep(for: state.phase == .inserted && state.skipped == 0 ? .seconds(2) : .seconds(15)) }
                 catch { return }
                 hud.orderOut(nil)
             }

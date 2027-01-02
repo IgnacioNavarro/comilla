@@ -60,10 +60,26 @@ int main() {
     // Two distinct symbols separated by a blank.
     std::vector<float> clear(3 * 5, lip::impossible);
     clear[2] = clear[5] = clear[13] = 0;
-    lip::Search phrase{clear.data(), 3, 5, none};
-    assert(phrase.match({{3, 2}, {2, 3}}) == 1);
-    assert(phrase.match({{3, 2}, {3, 3}}) == -1);
-    assert(phrase.match({{2, 3, 2, 3}, {}}) == -1);
-    clear[12] = -0.01;
-    assert(phrase.match({{2, 2}, {2, 3}}) == -1);
+    lip::Search two{clear.data(), 3, 5, none};
+    auto alignment = [&](std::vector<int> ids) {
+        auto beam = two.start();
+        for (int id : ids) beam = two.extend(beam, 0, id, 0);
+        return beam.paths.back().total();
+    };
+    assert(alignment({2, 3}) == 0);
+    assert(alignment({3, 2}) < -1e19f);
+    assert(alignment({2, 3, 2, 3}) < -1e19f); // Too long for the clip.
+    auto beam = two.extend(two.extend(two.start(), 0, 2, -1), 0, 3, -2);
+    assert(std::abs(two.finish(beam, -3) - 0.9f * -6) < 1e-5f);
+
+    assert(lip::choose({1, 9, 2}) == 1);
+    assert(lip::choose({9, 8}) == -1);      // Too close to another phrase.
+    assert(lip::choose({5}) == -1);         // Weak evidence for the only phrase.
+    assert(lip::choose({9}) == 0);
+    assert(lip::choose({6.1f}) == 0);       // 3 + log(20) is about 6.
+    assert(lip::choose({5.9f}) == -1);
+    assert(lip::choose({lip::impossible, 6.1f}) == 1);
+    std::vector<float> many(50, 3);         // Many fair phrases add up.
+    many[7] = 9;
+    assert(lip::choose(many) == -1);
 }

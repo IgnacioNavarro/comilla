@@ -68,7 +68,7 @@ nonisolated struct ModelFiles {
             case .checksum: "The download failed its integrity check. Comilla discarded the files."
             case .unavailable: "The model host is unavailable. Check your connection and try again."
             case .conversion: "Comilla could not prepare English. Check that you have 3 GB free and try again."
-            case .incompatible: "Choose an English Auto-AVSR Base file that uses the default vocabulary. Your model has not changed."
+            case .incompatible: "Choose a FLARE file packed for Comilla, or an English Auto-AVSR Base file with the default vocabulary. Your model has not changed."
             }
         }
     }

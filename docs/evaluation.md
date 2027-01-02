@@ -20,12 +20,63 @@ Other checks used **⌘P** with focused fields in a native Mac app and a Chromiu
 | 20 English LRS3 clips | 40 word edits across 132 reference words with complete clips. A simulation of live updates needed 39. |
 | 20 muted Spanish clips | 89 edits across 143 reference words with complete clips. A simulation of live updates needed 87. |
 | 63 silently mouthed English clips | 579 edits across 648 reference words with complete clips. A simulation of live updates needed 590. |
-| Saved phrases on 68 silent English clips from four speakers | 43 correct matches, 20 rejected and 5 over the length limit. |
-| Saved phrases on 20 muted Spanish clips | 17 correct matches and 3 rejected. |
 
 The free dictation checks used prepared mouth crops. The simulation compared predictions every ten frames. It left earlier words in place and skipped previews that would arrive after the clip ended. The results show why free dictation needs review, especially for silent speech.
 
-The saved phrase checks included the answer in each list. The English list had 44 entries. The Spanish list had 20. A separate test with each answer removed produced four false matches in 88 trials. The silent English videos show only the lips. Those checks used rescaled and padded crops directly in the recognizer. The full-face video tests used Vision. Neither test measures the user's live camera.
+The silent English videos show only the lips. Those checks used rescaled and padded crops directly in the recognizer. The full-face video tests used Vision. Neither test measures the user's live camera.
+
+## Saved phrases
+
+This check used silent English clips from ten speakers in the TaL corpus. Each clip ran against 20 random lists of 50 phrases that contained the sentence, and 20 that did not. We chose the rule on five other speakers and ran this test once. The table compares the matcher in 0.4.0 with the new one, which is not in 0.4.0. Both use the same model.
+
+| Silent clips | Typed correctly | Typed a wrong phrase | Typed a phrase when the list did not contain the sentence |
+| --- | ---: | ---: | ---: |
+| 90 full sentences, 0.4.0 | 58% | 10% | 20% |
+| 90 full sentences, new | 97% | under 1% | 6% |
+| 809 pieces of two to four words, 0.4.0 | 28% | 20% | 32% |
+| 809 pieces of two to four words, new | 41% | under 1% | 3% |
+
+Comilla skips the remaining clips. Long phrases work better: the new matcher typed 14% of the two-word pieces, 44% of the three-word pieces and 66% of the four-word pieces. The pieces come from full sentences, and the lists held only pieces with the same number of words. A short phrase that someone mouths alone can give a different result.
+
+Results differ between people: 84% to 100% for sentences and 24% to 51% for pieces. The lists reuse the same 90 recordings, so small differences mean little. For two-word pieces, the new matcher types fewer wrong phrases but no more correct ones. No list held another piece of the same sentence. Avoid saved phrases that contain each other. They cause more wrong matches.
+
+The speakers are adults from England and Scotland who can also speak aloud. They read each sentence from a prompt. The camera showed only the lips, from close up. We have not tested this with a webcam, with deaf people or with people who have no voice. Their results can be much worse.
+
+A Spanish check used 67 muted clips from two speakers and two lists of 33 and 34 phrases. The new matcher typed 59 correctly and none wrong. The one in 0.4.0 typed 51 correctly and two wrong. When the list did not contain the sentence, they typed a phrase in four and eight clips. These speakers spoke aloud. The sample is too small to prove a difference.
+
+A match with 50 phrases took about 0.3 seconds on one M5 Pro Mac.
+
+The matcher scores each phrase twice: with the clip, and with a plain gray video of the same length. The difference shows how much the lips support the phrase. Without it, common words win too often.
+
+## FLARE
+
+This check compares the standard English model with the [FLARE file that we trained for Comilla](models.md#flare). The app does not include or download that file. Both models ran in the app's own engine, with complete muted clips and no word lists. We did not train on any of these people.
+
+| Clips | Standard model | FLARE | Change (95% range) | Fully correct, standard and FLARE |
+| --- | ---: | ---: | ---: | ---: |
+| Conversations, 528 clips of 40 people | 33.3% | 26.7% | −6.6 (−9.1 to −4.5) | 62, 92 |
+| Talks to a camera, 515 clips of 47 people | 32.6% | 27.4% | −5.2 (−7.0 to −3.4) | 33, 59 |
+| Talks to a camera, 181 clips of 14 other people | 37.7% | 31.5% | −6.2 (−9.7 to −2.9) | 13, 18 |
+| Interviews and lectures, 240 clips of 17 people | 39.3% | 31.7% | −7.6 (−11.8 to −3.9) | 34, 36 |
+| Studio sentences, spoken aloud, 60 clips of 5 people | 43.0% | 22.6% | −20.4 (−31.3 to −10.5) | 11, 25 |
+| Studio sentences, silent, 45 clips of 5 people | 85.0% | 54.9% | −30.1 (−39.2 to −20.5) | 1, 2 |
+| 150 LRS3 clips | 26.6% | 24.1% | −2.6 (−6.5 to +1.2) | 49, 61 |
+
+The numbers are word error rates. We used the same clips to choose between versions of the model, so expect somewhat worse results for new people. Speech recognizers wrote the reference text of the conversations, talks, interviews and lectures. They also make mistakes. The LRS3 difference is within chance.
+
+The studio camera is so close that the picture does not show the whole face. Our first studio clips had the mouth 8 to 12 pixels too high. The studio rows use corrected clips. With the first clips, the standard model got 46.3% and 90.2%, and FLARE got 21.9% and 52.7%. The saved phrase checks below still use the first clips.
+
+**Silent speech stays difficult.** FLARE still gets more than half of the silent words wrong. Use [saved phrases](guide.md#saved-phrases) for silent sentences.
+
+| Other checks | Standard model | FLARE |
+| --- | ---: | ---: |
+| Saved phrases, 45 silent sentences in lists of 50 | 44 correct, 0 wrong | 45 correct, 0 wrong |
+| Saved phrases, 180 tries without the sentence in the list | 2 typed | 0 typed |
+| Vocabulary, 56 listed words in 150 LRS3 clips | 46 found, 5 added by mistake | 47 found, 2 added by mistake |
+| Memory after 65 reads | 1.1 GB | 1.3 GB |
+| Last read of an LRS3 clip, with other work on the GPU | 0.3 s | 0.4 s |
+
+The saved phrase sentences come from the five people that we also used to choose the matching rule. In the live test with the public English clip, FLARE wrote “paradise paper” in place of “paradise papers”.
 
 ## Vocabulary
 
