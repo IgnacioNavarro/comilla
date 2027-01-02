@@ -14,9 +14,10 @@ Model::Model(Weights loaded, const string& path) : weights(std::move(loaded)) {
         throw std::runtime_error("Mismatched vocabulary");
 }
 
-std::unique_ptr<Model> Model::open(const string& path) {
+std::unique_ptr<Model> Model::open(const string& path, const string& face) {
     auto weights = load_safetensors(path + ".safetensors").first;
     if (Flare::matches(weights)) return std::make_unique<Flare>(std::move(weights), path);
+    if (!face.empty()) wear(weights, face);
     return std::make_unique<Model>(std::move(weights), path);
 }
 
@@ -39,34 +40,48 @@ array Model::feed(const array& x, const string& name) const {
 
 array swish(const array& x) { return x * sigmoid(x); }
 
-array Model::features(const array& images) const {
-    const string root = "encoder.frontend.";
-    const string start = root + "frontend3D.0";
-    auto x = swish(conv3d(images, weights.at(start + ".weight"), {1, 2, 2}, {2, 3, 3})
-                   + weights.at(start + ".bias"));
-
+// Each part of the picture network takes its input and then the weight and bias of its convolutions.
+static std::vector<array> stem(const std::vector<array>& in) {
+    auto x = swish(conv3d(in[0], in[1], {1, 2, 2}, {2, 3, 3}) + in[2]);
     // Spatial 3x3 max pooling, preserving time.
-    int n = images.shape(1);
     x = pad(squeeze(x, 0), {1, 2}, {1, 1}, {1, 1}, array(-65504, float16));
-    x = max(as_strided(x, {n, 22, 22, 3, 3, 64},
-                       {46 * 46 * 64, 2 * 46 * 64, 2 * 64, 46 * 64, 64, 1}, 0), {3, 4});
-    auto conv = [&](const array& input, const string& name, int stride, int padding) {
-        return conv2d(input, weights.at(name + ".weight"), {stride, stride}, {padding, padding})
-               + weights.at(name + ".bias");
+    return {max(as_strided(x, {x.shape(0), 22, 22, 3, 3, 64},
+                           {46 * 46 * 64, 2 * 46 * 64, 2 * 64, 46 * 64, 64, 1}, 0), {3, 4})};
+}
+
+static std::vector<array> residual(const std::vector<array>& in) {
+    auto conv = [&](const array& x, int i, int stride, int padding) {
+        return conv2d(x, in[i], {stride, stride}, {padding, padding}) + in[i + 1];
     };
+    bool down = in.size() > 5;
+    auto skip = down ? conv(in[0], 5, 2, 0) : in[0];
+    auto y = swish(conv(in[0], 1, down ? 2 : 1, 1));
+    return {swish(conv(y, 3, 1, 1) + skip)};
+}
+
+array Model::features(const array& images) const {
+    // Learning computes each part again instead of keeping it. This saves more than 1 GB. Reading is the same.
+    auto run = [&](auto part, const array& x, const string& root, std::initializer_list<const char*> names) {
+        std::vector<array> in{x};
+        for (string name : names) {
+            in.push_back(weights.at(root + name + ".weight"));
+            in.push_back(weights.at(root + name + ".bias"));
+        }
+        return checkpoint(part)(in)[0];
+    };
+    const string root = "encoder.frontend.";
+    auto x = run(stem, images, root, {"frontend3D.0"});
     for (int layer = 1; layer <= 4; ++layer) {
         for (int block = 0; block < 2; ++block) {
             string p = root + "trunk.layer" + std::to_string(layer) + "." + std::to_string(block);
-            bool down = layer > 1 && block == 0;
-            auto skip = down ? conv(x, p + ".downsample.0", 2, 0) : x;
-            auto y = swish(conv(x, p + ".conv1", down ? 2 : 1, 1));
-            x = swish(conv(y, p + ".conv2", 1, 1) + skip);
+            x = layer > 1 && block == 0 ? run(residual, x, p, {".conv1", ".conv2", ".downsample.0"})
+                                        : run(residual, x, p, {".conv1", ".conv2"});
         }
     }
     return expand_dims(mean(x, {1, 2}), 0);
 }
 
-static array sinusoid(const array& positions, int width) {
+array sinusoid(const array& positions, int width) {
     auto rate = exp(arange(0, width, 2) * (-std::log(10000.f) / width));
     auto phase = expand_dims(positions, -1) * rate;
     return astype(reshape(stack({sin(phase), cos(phase)}, -1), {1, -1, width}), float16);
@@ -135,7 +150,7 @@ array Model::encode(const std::vector<uint8_t>& pixels, bool draft) {
     return logProb(transpose(linear(x, "ctc.ctc_lo"), {1, 0, 2}));
 }
 
-array Model::attend(const array& x, const Keys& keys, const string& name) const {
+array Model::attend(const array& x, const Keys& keys, const string& name, bool causal) const {
     auto q = heads(linear(x, name + ".linear_q"), headSize);
     // The Spanish language model attends once per character in 16 layers.
     // Fusion saves time but changes rounding, so use it only for drafts.
@@ -143,7 +158,9 @@ array Model::attend(const array& x, const Keys& keys, const string& name) const 
         auto output = fast::scaled_dot_product_attention(q, keys.k, keys.v, 0.125f);
         return linear(mergeHeads(output), name + ".linear_out");
     }
-    auto probs = softmax(matmul(q, swapaxes(keys.k, -1, -2)) / std::sqrt(float(headSize)), -1, true);
+    auto scores = matmul(q, swapaxes(keys.k, -1, -2)) / std::sqrt(float(headSize));
+    if (causal) scores = scores + triu(full({x.shape(1), x.shape(1)}, -65504.f, float16), 1);
+    auto probs = softmax(scores, -1, true);
     return linear(mergeHeads(matmul(probs, keys.v)), name + ".linear_out");
 }
 
@@ -154,7 +171,7 @@ array Model::update(const array& x, const array& parents, const string& name) {
         next.v = concatenate({take(old->second.v, parents, 0), next.v}, 2);
     }
     history.insert_or_assign(name, next);
-    return attend(x, next, name);
+    return attend(x, next, name, x.shape(1) > 1); // Only learning reads a complete sentence at once.
 }
 
 array Model::decode(array x, const std::vector<int>& parents) {
